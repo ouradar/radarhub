@@ -39,14 +39,14 @@ __prog__ = os.path.basename(sys.argv[0])
 __version__ = "1.0"
 pp = pprint.PrettyPrinter(indent=1, depth=1, width=140, sort_dicts=False)
 re_nginx = re.compile(
-    r"(?P<ip>\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})([0-9\., ]+)"
+    r"(?P<ip>\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}|-)([0-9\., ]+)"
     + r"\[(?P<time>\d{2}/[A-Za-z]{3}/\d{4}:\d{2}:\d{2}:\d{2}).+\] "
     + r'"([A-Z]+) (?P<url>.+) (?P<protocol>HTTP/[0-9\.]+)" '
     + r"(?P<status>\d{3}) (?P<bytes>\d+) "
     + r'"(?P<user_agent>.+)" "(?P<compression>[0-9\.-]+)"'
 )
 re_radarhub = re.compile(
-    r"(?P<ip>\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}):\d{1,5} - -"
+    r"(?P<ip>\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}|-):\d{1,5} - -"
     + r" \[(?P<time>\d{2}/[A-Za-z]{3}/\d{4}:\d{2}:\d{2}:\d{2})\]"
     + r' "(GET|PUT|POST|WSCONNECTING|WSDISCONNECT) (?P<url>.+)"'
     + r" (?P<status>[\d-]+) (?P<bytes>[\d-]+)"

@@ -7,6 +7,7 @@ objects
 stash
 blob/*.docx
 screenshot
+test-volumes
 
 cnn-models
 database
@@ -30,3 +31,7 @@ reporter/secret
 reporter/data
 reporter/dgen
 webpack-output.json
+
+# Settings and Secrets
+settings.json
+.env

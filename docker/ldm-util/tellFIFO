@@ -1,0 +1,19 @@
+#!/bin/bash
+#
+# Tell the FIFO queue the file that just came in.
+#
+
+FIFO="/var/tmp/incoming.fifo"
+BLIB_HOME="${HOME}/misc/blib-sh"
+
+source ${BLIB_HOME}/blib.sh
+
+LOGFILE=/home/ldm/var/logs/tellfifo.log
+
+if [ -p "${FIFO}" ]; then
+    slog ${1}
+    slog $(lsof -t ${1})
+	sem --id fifoshare echo "${1}" >> ${FIFO}
+else
+	echo "FIFO queue ${FIFO }does not exist"
+fi

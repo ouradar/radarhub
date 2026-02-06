@@ -136,7 +136,7 @@ def params_from_source(source, dig=False):
     if day_string:
         source_date = datetime.datetime.strptime(day_string, r"%Y%m%d").date()
         start = datetime.datetime(source_date.year, source_date.month, source_date.day, tzinfo=tzinfo)
-        date_range = [start, start + datetime.timedelta(days=1)]
+        date_range = [start, start + datetime.timedelta(hours=23, minutes=59, seconds=59, microseconds=999999)]
         if name is None:
             logger.debug(f"{myname} Only day string from {source}")
     return {
@@ -192,9 +192,10 @@ def xz_folder(folder, **kwargs):
     progress = kwargs.get("progress", None)
     quick_insert = kwargs.get("quick_insert", False)
     verbose = kwargs.get("verbose", 0)
+    ask = kwargs.get("ask", True)
 
     myname = colorize("xz_folder()", "green")
-    logger.info(f"{myname}   {colored_variables(folder, verbose, quick_insert)}")
+    logger.info(f"{myname}   {colored_variables(folder, verbose, quick_insert, ask)}")
 
     use_mp = "linux" in sys.platform and not single
     if use_mp:
@@ -223,15 +224,26 @@ def xz_folder(folder, **kwargs):
             f"{show} There {'are' if d.count > 1 else 'is'} {d.count:,d} existing entr{'ies' if d.count > 1 else 'y'}."
         )
         logger.warning(f"{show} Quick insert will result in duplicates. Try normal insert instead.")
-        ans = input("Do you still want to continue (y/[n])? ")
+        if ask:
+            ans = input("Do you still want to continue (y/[n])? ")
+        else:
+            print("Skipping user prompt as --no-ask is set.")
+            ans = "n"
         if not ans == "y":
             logger.info("Whew. Nothing happend.")
             return
 
+    if verbose:
+        file_count = len(raw_archives)
+        logger.debug(colored_variables(d.count, file_count))
+
     if d.count == len(raw_archives):
         logger.info(f"Files in {folder} == Day({basename}).count = {d.count:,}")
         if skip is None:
-            ans = input("Do you still want to continue (y/[n])? ")
+            if ask:
+                ans = input("Do you still want to continue (y/[n])? ")
+            else:
+                ans = "n"
             if not ans == "y":
                 logger.info(f"Folder {folder} skipped")
                 return
@@ -408,7 +420,7 @@ def xz_folder(folder, **kwargs):
             count_ignore = 0
             for key in tqdm.tqdm(keys, desc=f"{log_indent}{desc}") if progress else keys:
                 time, scan, path, tarinfo = output[key]
-                n = entries.filter(time=time)
+                n = entries.filter(time=time, scan=scan)
                 if n:
                     x = n.first()
                     if x.scan != scan or x.path != path or x.symbols != symbols or x.tarinfo != tarinfo:
@@ -513,26 +525,26 @@ def build_day(source, bgor=False, verbose=0):
 
     if day is not None and bgor:
         day.summarize()
-        logger.debug(f"{mode} {day.strfday(format='full')}")
+        logger.debug(f"{mode} {day.strfday(style='full')}")
     else:
         logger.debug(f"{mode} {day}")
 
     tic = tm.time() - tic
 
-    logger.debug(f"Elapsed time: {tic:.2f}s")
+    logger.debug(f"Elapsed time: {tic:.2f}s    {colored_variables(total)}")
 
     return day, mode
 
 
-def check_day(source, format=""):
+def check_day(day, **kwargs):
     """
     Check a Day entry from the database
 
     - source - common source pattern (see params_from_source())
     """
     myname = colorize("check_day()", "green")
-    logger.info(f"{myname}   {colored_variables(source)}")
-    params = params_from_source(source)
+    logger.info(f"{myname}   {colored_variables(day)}")
+    params = params_from_source(day)
     if params["name"] is None:
         # names = list(settings.RADARS.keys())
         names = [item["prefix"] for item in settings.RADARS.values()]
@@ -541,6 +553,8 @@ def check_day(source, format=""):
     else:
         logger.error("Unable to continue")
         pp.pprint(params)
+    style = kwargs.get("style", "short")
+    verbose = kwargs.get("verbose", 0)
     ddd = []
     date = params["date"]
     date_range = params["date_range"]
@@ -555,10 +569,13 @@ def check_day(source, format=""):
             continue
         for d in dd:
             ddd.append(d)
-            show = d.strfday(format=format)
+            show = d.strfday(style=style)
             logger.info(f"R {show}")
+            if verbose > 1:
+                sweeps = Sweep.objects.filter(time__range=params["date_range"], name=name)
+                logger.info(f"{d.count:,} / {sweeps.count():,} sweeps, {d.duration:,} sec")
     if len(ddd) == 0:
-        logger.info(f"Day entry of {source} does not exist")
+        logger.info(f"Day entry of {day} does not exist")
     return ddd
 
 
@@ -934,6 +951,7 @@ def dbtool_main():
             {__prog__} -f RAXPOL-20220225
             {__prog__} -f --remove 20220127
             {__prog__} --check-path /mnt/data/RaXPol/2022/202206*
+            {__prog__} --prune /mnt/data/PX1000/2025/20250217
             {__prog__} -u
         """
         ),
@@ -959,12 +977,12 @@ def dbtool_main():
     parser.add_argument("-C", "--check-sweep", action="store_true", help="checks entries from the Sweep table")
     parser.add_argument("-d", dest="build_day", action="store_true", help="builds a Day entry")
     parser.add_argument("-f", "--find-duplicates", action="store_true", help="finds duplicate Sweep entries")
-    parser.add_argument("--format", default="pretty", choices=["raw", "short", "pretty"], help="sets output format")
     parser.add_argument("-i", dest="insert", action="store_true", help="inserts a folder")
     parser.add_argument("-I", dest="quick_insert", action="store_true", help="inserts (without check) a folder")
     parser.add_argument("--last", action="store_true", help="shows the absolute last entry in the database")
     parser.add_argument("-l", "--latest", action="store_true", help="shows the latest entries of each radar")
     parser.add_argument("--markdown", action="store_true", help="generates output in markdown")
+    parser.add_argument("-n", "--no-ask", dest="ask", default=True, action="store_false", help="do not ask to continue")
     parser.add_argument("--no-bgor", dest="bgor", default=True, action="store_false", help="skips computing bgor")
     parser.add_argument("-p", "--check-path", action="store_true", help="checks the storage path")
     parser.add_argument("--progress", action="store_true", help="shows progress bar")
@@ -977,6 +995,7 @@ def dbtool_main():
     parser.add_argument("--single", action="store_true", default=False, help="uses single-threading")
     parser.add_argument("--skip", action="store_true", default=None, help="skips when with Day.county == count")
     parser.add_argument("--no-skip", dest="skip", action="store_false", default=None, help="do no skip folders")
+    parser.add_argument("--style", default="pretty", choices=["raw", "short", "pretty"], help="sets output style")
     parser.add_argument("-u", "--update", action="store_true", help="updates visitor table from access log")
     parser.add_argument("-v", dest="verbose", default=1, action="count", help="increases verbosity (default = 1)")
     parser.add_argument("--version", action="version", version="%(prog)s " + settings.VERSION)
@@ -1004,7 +1023,7 @@ def dbtool_main():
         for day in args.source:
             if args.build_day:
                 build_day(day, bgor=args.bgor)
-            check_day(day, format=args.format)
+            check_day(day, **vars(args))
     elif args.check_sweep:
         if len(args.source) == 0:
             print(

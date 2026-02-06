@@ -1,0 +1,8 @@
+# Don't copy a .env file into a container!!!
+.env
+test-volumes/
+# Ignore configuration files so changes to them don't trigger builds.
+# We use the config mechanism in the Dockerfile to apply configuration changes.
+nginx.conf
+nginx-radarhub.conf
+settings.json

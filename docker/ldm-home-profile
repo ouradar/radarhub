@@ -1,0 +1,10 @@
+if [ -f ~/.bashrc ]; then
+    . ~/.bashrc
+fi
+
+if [ -d "${LDM_HOME}/bin" ] ; then
+    PATH="$PATH:${LDM_HOME}/bin"
+fi
+
+# User specific aliases and functions
+export PS1="\[\e[38;5;154m\]\h\[\e[m\]:\[\e[38;5;82m\]\w \[\e[38;5;220;48;5;237m\] \u \[\e[m\] \[\e[38;5;118m\]$\[\e[m\] "

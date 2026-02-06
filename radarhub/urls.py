@@ -12,7 +12,10 @@ urlpatterns = [
 ]
 
 if settings.DEBUG:
-    urlpatterns += [path("admin/", admin.site.urls)]
+    print("urlpatterns = ", urlpatterns)
+
+# if settings.DEBUG:
+urlpatterns += [path("admin/", admin.site.urls)]
 
 handler400 = "frontend.views.page400"
 handler403 = "frontend.views.page403"

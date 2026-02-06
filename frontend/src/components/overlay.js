@@ -89,6 +89,14 @@ class Overlay {
         fixed: false,
       },
       {
+        file: "/static/maps/United States/tl_2019_31_prisecroads.stq.json",
+        color: this.colors.street,
+        limits: [0.5, 1.0 * scale],
+        weight: 0.4,
+        origin: true,
+        fixed: false,
+      },
+      {
         // file: "/static/maps/United States/cb_2021_us_county_500k.stq.json",
         file: "/static/maps/United States/gz_2010_us_050_00_500k.stq.json",
         color: this.colors.county,
@@ -265,10 +273,11 @@ class Overlay {
     this.layers[0].color = colors.grid;
     this.layers[1].color = colors.ring;
     this.layers[2].color = colors.street;
-    this.layers[3].color = colors.county;
+    this.layers[3].color = colors.street;
     this.layers[4].color = colors.county;
-    this.layers[5].color = colors.state;
+    this.layers[5].color = colors.county;
     this.layers[6].color = colors.state;
+    this.layers[7].color = colors.state;
     this.layers.forEach((layer) => {
       layer.quad[2] = colors.tint;
     });
@@ -293,12 +302,19 @@ class Overlay {
       // console.log(`pd = ${pd.toFixed(3)}  d = ${d.toFixed(4)}`);
 
       // Overlays are earth-grid, rings, highways, hi-res counties, lo-res counties, states, countries
-      if (pd < 0.24 && d < 5) {
-        this.targetOpacity = [0, 1, 1, 1, 0, 0, 0];
+      // Overlays are earth-grid, rings, highways, hi-res highways, hi-res counties, lo-res counties, states, countries
+      if (pd < 0.24 && d < 0.8) {
+        // this.targetOpacity = [0, 1, 1, 1, 0, 0, 0];
+        this.targetOpacity = [0, 1, 1, 1, 1, 0, 0, 0];
+      } else if (pd < 0.5 && d < 5) {
+        // this.targetOpacity = [0, 1, 1, 1, 0, 0, 0];
+        this.targetOpacity = [0, 1, 1, 0, 1, 0, 0, 0];
       } else if (pd < 1.69 && d < 10) {
-        this.targetOpacity = [1, 1, 0, 0, 1, 1, 0];
+        // this.targetOpacity = [1, 1, 0, 0, 1, 1, 0];
+        this.targetOpacity = [1, 1, 0, 0, 0, 1, 1, 0];
       } else {
-        this.targetOpacity = [1, 1, 0, 0, 0, 1, 1];
+        // this.targetOpacity = [1, 1, 0, 0, 0, 1, 1];
+        this.targetOpacity = [1, 1, 0, 0, 0, 0, 1, 1];
       }
 
       // const t1 = window.performance.now();

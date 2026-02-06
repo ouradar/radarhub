@@ -9,6 +9,8 @@ urlpatterns = [
     path("social/signup/", views.conflict, name="conflict"),
 ]
 
+# print("reception.urls:", urlpatterns)
+
 # path('login/', allauth_views.login, name='login'),
 # import allauth.socialaccount.urls
 # urlpatterns += [path("social/", include("allauth.socialaccount.urls"))]

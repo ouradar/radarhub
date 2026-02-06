@@ -154,28 +154,37 @@ async function convert({ src, keys, isLabel }) {
 //   M a i n
 //
 
+//  Run in terminal: node shp2json.mjs
+
+// const configs = [
+//   {
+//     src: "../frontend/static/maps/United States/gz_2010_us_040_00_500k.zip",
+//     isLabel: false,
+//   },
+//   {
+//     src: "../frontend/static/maps/United States/gz_2010_us_050_00_500k.zip",
+//     isLabel: false,
+//   },
+//   {
+//     src: "../frontend/static/maps/United States/intrstat.zip",
+//     isLabel: false,
+//   },
+//   {
+//     src: "../frontend/static/maps/United States/citiesx020.zip",
+//     keys: {
+//       name: "NAME",
+//       population: "POP_2000",
+//     },
+//     isLabel: true,
+//   },
+// ];
+
 const configs = [
   {
-    src: "../frontend/static/maps/United States/gz_2010_us_040_00_500k.zip",
+    src: "../frontend/static/maps/United States/tl_2019_31_prisecroads.zip",
     isLabel: false,
-  },
-  {
-    src: "../frontend/static/maps/United States/gz_2010_us_050_00_500k.zip",
-    isLabel: false,
-  },
-  {
-    src: "../frontend/static/maps/United States/intrstat.zip",
-    isLabel: false,
-  },
-  {
-    src: "../frontend/static/maps/United States/citiesx020.zip",
-    keys: {
-      name: "NAME",
-      population: "POP_2000",
-    },
-    isLabel: true,
-  },
-];
+  }
+]
 
 configs.forEach((config) => {
   convert(config);

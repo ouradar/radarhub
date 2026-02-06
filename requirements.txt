@@ -5,7 +5,6 @@ channels_redis
 daphne
 django
 django-allauth
-django-auth-ldap
 django-eventstream
 django-webpack-loader
 maxminddb

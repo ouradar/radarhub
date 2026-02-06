@@ -30,6 +30,8 @@ class MultiLineFormatter(logging.Formatter):
         return head + "".join(indent + line for line in trailing)
 
 
+# Deprecating
+
 class Logger(logging.Logger):
     def __init__(self, name, home=os.path.expanduser("~/logs"), dailyfile=True):
         super().__init__(name)

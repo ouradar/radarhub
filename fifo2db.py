@@ -151,7 +151,7 @@ def process(source):
     basename = os.path.basename(file)
     parts = radar.re_3parts.search(basename)
     if parts is None:
-        logger.error(f"Not a good file pattern. Ignoring {file} ...")
+        logger.debug(f"{file} {ignore}")
         return
     parts = parts.groupdict()
     name = parts["name"]
@@ -379,7 +379,7 @@ def main():
             args.source = settings.FIFO["pipe"]
             args.pipe = True
         else:
-            args.source = "10.197.14.52:9000"
+            args.source = "localhost:9000"
     if ":" in args.source:
         args.source, args.port = args.source.split(":")
         args.port = int(args.port)

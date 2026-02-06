@@ -58,13 +58,13 @@ class FrontendConfig(AppConfig):
 
         logger.info(colored_variables(settings.DEBUG, settings.SIMULATE, settings.VERBOSE))
 
-        if "data" in settings.DATABASES and "postgresql" in settings.DATABASES["data"]["ENGINE"]:
+        if "postgresql" in settings.DATABASES["default"]["ENGINE"]:
             logger.info("Using 🐘 \033[48;5;25;38;5;15m PostgreSQL \033[m ...")
         else:
             logger.info("Using 🪶 \033[48;5;29;38;5;15m SQLite \033[m ...")
 
         if "django-insecure" not in settings.SECRET_KEY:
-            logger.info("Using 🔒 \033[48;5;22;38;5;15m settings.json \033[m secret key ...")
+            logger.info("Using 🔒 \033[48;5;22;38;5;15m secure \033[m secret key ...")
         else:
             logger.info("Using 🔓 \033[48;5;88;38;5;15m insecure \033[m secret key ...")
 
@@ -89,7 +89,7 @@ class FrontendConfig(AppConfig):
         # Process instance from the command line
         if "daphne" in prog:
             tid = re.search(r"(?<=/daphne)[0-9]{1,2}(?=.sock)", prog)
-            tid = f"daphne{tid[0]}"
+            tid = f"daphne{tid[0]}" if tid else 0
         else:
             tid = 0
         relay = Relay(id=tid, logger=logger)
@@ -99,21 +99,3 @@ class FrontendConfig(AppConfig):
         # The rest of the tasks only need to completed by one process
         if tid != 0 and tid != "daphne0":
             return
-
-        # Check map assets
-        if not os.path.exists("frontend/static/maps"):
-            file_dst = "~maps.tgz"
-            if not os.path.exists(file_dst):
-                logger.info("No map assets. Retrieving from RadarHub ...")
-                import urllib
-
-                file_url = "https://radarhub.arrc.ou.edu/static/maps.tgz"
-                urllib.request.urlretrieve(file_url, file_dst)
-            if not os.path.exists(file_dst):
-                raise ImproperlyConfigured("Unable to continue")
-            logger.info("Extracting maps ...")
-            import tarfile
-
-            with tarfile.open(file_dst) as aid:
-                aid.extractall("frontend/static/")
-            os.remove(file_dst)
