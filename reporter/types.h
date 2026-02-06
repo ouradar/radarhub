@@ -2,7 +2,7 @@
 #define __RadarHub_Types__
 
 enum RadarHubType {
-    RadarHubTypeHandshake       = 1,             // JSON message {"radar":"px1000","command":"radarConnect"}
+    RadarHubTypeHandshake       = 1,             // JSON message {"radar":"px1000","command":"radarGreet"}
     RadarHubTypeControl         = 2,             // JSON control {"Go":{...},"Stop":{...},...}
     RadarHubTypeHealth          = 3,             // JSON health {"Transceiver":{...},"Pedestal":{...},...}
     RadarHubTypeReserve4        = 4,             //

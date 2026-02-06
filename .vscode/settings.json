@@ -46,14 +46,32 @@
   "C_Cpp_Runner.cStandard": "",
   "C_Cpp_Runner.cppStandard": "",
   "C_Cpp_Runner.msvcBatchPath": "",
-  "C_Cpp_Runner.warnings": ["-Wall", "-Wextra", "-Wpedantic"],
+  "C_Cpp_Runner.warnings": [
+    "-Wall",
+    "-Wextra",
+    "-Wpedantic"
+  ],
   "C_Cpp_Runner.enableWarnings": true,
   "C_Cpp_Runner.warningsAsError": false,
   "C_Cpp_Runner.compilerArgs": [],
   "C_Cpp_Runner.linkerArgs": [],
-  "C_Cpp_Runner.includePaths": [".", "/usr/local/include", "/usr/local/opt/openssl@1.1/include"],
-  "C_Cpp_Runner.includeSearch": ["*", "**/*"],
-  "C_Cpp_Runner.excludeSearch": ["**/build", "**/build/**", "**/.*", "**/.*/**", "**/.vscode", "**/.vscode/**"],
+  "C_Cpp_Runner.includePaths": [
+    ".",
+    "/usr/local/include",
+    "/usr/local/opt/openssl@1.1/include"
+  ],
+  "C_Cpp_Runner.includeSearch": [
+    "*",
+    "**/*"
+  ],
+  "C_Cpp_Runner.excludeSearch": [
+    "**/build",
+    "**/build/**",
+    "**/.*",
+    "**/.*/**",
+    "**/.vscode",
+    "**/.vscode/**"
+  ],
   "C_Cpp.default.compilerPath": "/usr/local/bin/gcc-11",
   "[python]": {
     "editor.defaultFormatter": "ms-python.black-formatter"
@@ -64,14 +82,18 @@
   "terminal.integrated.profiles.osx": {
     "bash": {
       "path": "bash",
-      "args": ["-l"]
+      "args": [
+        "-l"
+      ]
     }
   },
   "terminal.integrated.defaultProfile.linux": "bash",
   "terminal.integrated.profiles.linux": {
     "bash": {
       "path": "bash",
-      "args": ["-l"]
+      "args": [
+        "-l"
+      ]
     }
   },
   "workbench.colorCustomizations": {

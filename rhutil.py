@@ -195,11 +195,11 @@ def load_by_url(server="https://radarhub.arrc.ou.edu", pathway="px1000", locator
 
 def upload(source="/data/moment", **kwargs):
     user = kwargs.get("user", "radarhub")
-    host = kwargs.get("host", "dcv01")
+    host = kwargs.get("host", "mop")
     target = kwargs.get("target", "/mnt/data")
     verbose = kwargs.get("verbose", 0)
     execute = not kwargs.get("no_go", False)
-    user_host = f"{user}@{host}:"
+    user_host = f"{user}@{host}"
     if verbose > 1:
         print(f"user_host = {user_host}")
     day_folders = sorted(glob.glob(os.path.join(source, "20*")))
@@ -212,10 +212,11 @@ def upload(source="/data/moment", **kwargs):
             return False
 
     for folder in day_folders:
-        print("...")
         yyyymmdd = os.path.basename(folder)
         if verbose > 1:
             print(f"folder = {folder} -> yyyymmdd = {yyyymmdd}")
+        else:
+            print(f"... {yyyymmdd} ...")
         pattern = os.path.join(folder, "[A-Z]*xz")
         if verbose > 1:
             print(f"prefix_finder = {pattern}")
@@ -229,14 +230,20 @@ def upload(source="/data/moment", **kwargs):
             print(f"ERROR: Invalid day folder {yyyymmdd}")
         yyyy = yyyymmdd[:4]
         source_pattern = f"{folder}/{prefix}-*xz"
-        target_pattern = f"{user_host}{target}/{radar}/{yyyy}/{yyyymmdd}/_original/"
+        target_pattern = f"{user_host}:{target}/{radar}/{yyyy}/{yyyymmdd}/_original/"
+        cmd = f'ssh {user_host} "mkdir -p {target}/{radar}/{yyyy}/{yyyymmdd}/_original/"'
+        if verbose > 1:
+            print(cmd)
+        os.popen(cmd)
         cmd = f"rsync -an --size-only --stats {source_pattern} {target_pattern}"
         if verbose:
             print(f"source = {source_pattern}")
             print(f"target = {target_pattern}")
             if verbose > 1:
                 print(cmd)
-        lines = os.popen(cmd).read().split("\n")
+        proc = os.popen(cmd)
+        lines = proc.read().split("\n")
+        proc.close()
         count = 0
         for line in lines:
             if verbose > 1:
@@ -247,13 +254,24 @@ def upload(source="/data/moment", **kwargs):
             print(f"count = {count:,} / {len(files):,}")
         if count == 0:
             print("No transfer necessary")
+            time.sleep(1)
             continue
+        # cmd = f'ssh {user_host} "mkdir -p {target}/{radar}/{yyyy}/{yyyymmdd}/_original/"'
+        # if verbose > 1:
+        #     print(cmd)
+        # os.popen(cmd)
         cmd = f"rsync -av --size-only --stats {source_pattern} {target_pattern}"
         cmd += f" | tqdm --unit loc --unit_scale --desc {yyyymmdd} --total {count} --unit files >> /dev/null"
         if verbose:
             print(cmd)
         if execute:
-            os.system(cmd)
+            # os.system(cmd)
+            proc = os.popen(cmd)
+            if verbose > 1:
+                lines = proc.read().split("\n")
+                for line in lines:
+                    print("   ", line)
+            proc.close()
 
 
 def fun(arg1="1", arg2="2"):

@@ -10,7 +10,10 @@ from common import colorize, colored_variables, get_client_ip
 from .archives import location
 
 logger = logging.getLogger("frontend")
-default_pathway = list(settings.RADARS.keys())[0]
+pathways_to_exclude = ["demo"]
+
+# default_pathway = list(settings.RADARS.keys())[0]
+default_pathway = [p for p in settings.RADARS.keys() if p not in pathways_to_exclude][0]
 
 if settings.DEBUG:
     show = (
@@ -26,7 +29,7 @@ if settings.DEBUG:
 #
 
 
-def make_vars(request, pathway=default_pathway):
+def make_context_vars(request, pathway=default_pathway):
     """
     Make the variables for the context dictionary.
 
@@ -34,12 +37,13 @@ def make_vars(request, pathway=default_pathway):
     """
     user = get_user(request)
     if request.path == "/" or request.path == "/index.html":
-        pathways_to_exclude = ["px10k", "demo"]
         radars_to_show = {p: i["name"] for p, i in settings.RADARS.items() if p not in pathways_to_exclude}
     else:
         radars_to_show = []
+    print("default_pathway:", default_pathway)
     output = {
         "pathway": pathway,
+        "default_pathway": default_pathway,
         "name": settings.RADARS.get(pathway, {}).get("name", ""),
         "user": user.email if user.is_authenticated else None,
         "ip": get_client_ip(request),
@@ -60,34 +64,35 @@ def index(request):
     """
     Some variables are necessary to repeat
     """
-    vars = make_vars(request)
+    context_vars = make_context_vars(request)
     context = {
-        "vars": vars,
+        "vars": context_vars,
         "css": settings.CSS_HASH,
         "code": settings.CODE_HASH,
         "branch": settings.BRANCH,
         "version": settings.VERSION,
+        "control": default_pathway,
     }
     return render(request, "frontend/index.html", context)
 
 
 # Main
-# TODO: Update templates to use new "vars" dictionary
+# TODO: Update templates to use new "context_vars" dictionary
 
 
 def main(request, entry="archive", pathway=default_pathway, **kwargs):
     myname = colorize("views.main()", "green")
-    vars = make_vars(request, pathway)
+    context_vars = make_context_vars(request, pathway)
     if pathway not in settings.RADARS:
         return page404(request, None)
     if entry not in settings.ENTRIES:
         return page404(request, None)
     if kwargs.get("profileGL", False):
-        vars["profileGL"] = True
-    ip = vars.get("ip", "-")
-    user = vars.get("user", "anon")
+        context_vars["profileGL"] = True
+    ip = context_vars.get("ip", "-")
+    user = context_vars.get("user", "anon")
     logger.info(f"{myname} {colored_variables(entry, pathway, user, ip)}")
-    context = {"entry": entry, "vars": vars, "css": settings.CSS_HASH}
+    context = {"entry": entry, "vars": context_vars, "css": settings.CSS_HASH}
     return render(request, f"frontend/single.html", context)
 
 

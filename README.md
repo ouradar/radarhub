@@ -68,547 +68,197 @@ In the Javascript space, the definition is passed to the frontend upon a success
 
 ![Figure](blob/events.svg)
 
-# Software Requirements
+# Deployment to Linux Host via Docker Compose
 
-[Visual Studio Code](https://code.visualstudio.com) and the plugin Prettier are recommended but, of course, use whatever you prefer. Before setting the [Django] project, install some of the software.
+This section details the file setup and actions required to setup a deployment of RadarHub on a Linux host using [Docker Compose]. Docker Compose simplifies the deployment process by taking advantage of container technology to provision a runtime environment for the various services (RadarHub, Redis, Nginx, and Postgres) without polluting host system with additional libraries or runtimes.
 
-## Node.js, npm, and PostgreSQL
+## Host Configuration
 
-PostgreSQL is optional if you do not wish to use [PostgreSQL] as your database backend. The repository is setup to look for the [PostgreSQL] configuration under `config/db.json`. If this file does not exist, RadarHub falls back to using SQLite3. In that case, you may ommit `libpq` and `postgresql` in the following commands, and the section Configure PostgreSQL.
+The host is the machine running Docker on which the RadarHub services will be deployed using Docker Compose. These steps have been tested on a system running Ubuntu 24.04. It is assumed [Docker Engine] has been installed on the host system and the [Linux post-install] steps have been applied.
 
-On Ubuntu, run the following commands:
+The Redis service requires the host machine's kernel be configured to overcommit memory. This is achieved by setting `vm.overcommit_memory=1` in `/etc/sysctl.conf`. See [overcommit-accounting] in the kernel docs for more info.
 
-```shell
-sudo apt update
-sudo apt install nodejs npm libpq-dev postgresql postgresql-contrib
-```
-
-On macOS, run the following commands:
-
-```shell
-brew update
-brew install nodejs npm libpq postgresql
-```
-
-Install the [Python] requirements as:
-
-```shell
-python -m pip install -r requirements.txt
-```
-
-Install [Node.js] and [npm] from NodeSource using the following commands:
-
-```shell
-curl -sL https://deb.nodesource.com/setup_14.x | sudo -E bash -
-sudo apt install -y nodejs
-```
-
-## Get the Project
-
-Now you should be ready to clone the repository:
-
-```shell
-git clone https://git.arrc.ou.edu/radar/radarhub.git
-```
-
-Install the [Node.js] dependencies using [npm], which can be accomplished as:
-
-```shell
-cd frontend
-npm install
-```
-
-## Configure PostgreSQL (Optional)
-
-You can skip this section if you do not wish to use [PostgreSQL] as the database backend.
-
-Switch to user `postgres` and run `psql` using the following commands:
-
-```shell
-sudo -i -u postgres
-psql
-```
-
-Create a database `radarhub`, and users `radarhub` and `guest` on [PostgreSQL]:
-
-```text
-postgres-# CREATE DATABASE radarhub;
-postgres=#
-postgres=# CREATE USER radarhub;
-postgres-# ALTER ROLE radarhub WITH PASSWORD '_radarhub_password_';
-postgres-# GRANT ALL PRIVILEGES ON DATABASE radarhub TO radarhub;
-postgres-# ALTER ROLE radarhub SUPERUSER CREATEROLE CREATEDB;
-postgres-# ALTER DATABASE radarhub OWNER TO radarhub;
-postgres=#
-postgres=# CREATE USER guest;
-postgres-# ALTER ROLE guest WITH PASSWORD '_guest_password_';
-postgres-# GRANT CONNECT ON DATABASE radarhub TO guest;
-postgres-# GRANT SELECT ON radarhub TO guest;
-```
-
-Also, configure [PostgreSQL] to be accessible through network by adding/modifying the following lines in the configuration file `/etc/postgresql/12/main/postgresql.conf`:
-
-```conf
-listen_addresses = '*'
-```
-
-Some servers may require a new configuration file `/etc/postgresql/12/main/pg_hba.conf` to have the following:
-
-```conf
-# TYPE DATABASE USER CIDR-ADDRESS  METHOD
-host  all  all 0.0.0.0/0 md5
-```
-
-Back to the [Django] project, create a plain text file named `db.json` under the folder `config`, and put the following contents in there. Replace the `_radarhub_password_` you used in setting up the [PostgreSQL] database in the text.
-
-```json
-{ "host": "localhost", "user": "radarhub", "pass": "_radarhub_password_" }
-```
-
-The root folder of the radarhub project should look like this:
-
-```shell
-drwxrwxr-x 4 boonleng users 4.0K Oct  3 09:17 backhaul/
-drwxrwxr-x 2 boonleng users 4.0K Feb  7 18:27 blob/
-drwxrwxr-x 3 boonleng users 4.0K Feb  4 10:09 common/
-drwxrwxr-x 2 boonleng users 4.0K Feb  8 11:03 config/
-drwxrwxr-x 8 boonleng users 4.0K Feb  8 11:25 frontend/
-drwxrwxr-x 3 boonleng users 4.0K Feb  8 11:18 radarhub/
-drwxrwxr-x 4 boonleng users 4.0K Jan 23 10:19 reporter/
-drwxrwxr-x 2 boonleng users 4.0K Jan  6 19:53 tools/
--rwxrwxr-x 1 boonleng users  23K Feb  8 11:18 dbtool.py*
--rwxrwxr-x 1 boonleng users 8.0K Feb  8 11:25 file2db.py*
--rwxrwxr-x 1 boonleng users  703 Oct  2 14:23 manage.py*
--rw-rw-r-- 1 boonleng users   87 Jan  7 17:36 package-lock.json
--rw-rw-r-- 1 boonleng users  12K Feb  8 11:19 README.md
--rw-rw-r-- 1 boonleng users  114 Feb  4 10:09 requirements.txt
--rwxrwxr-x 1 boonleng users  211 Oct  2 14:23 restart.sh*
--rwxrwxr-x 1 boonleng users  679 Oct  2 14:23 summary.sh*
--rwxrwxr-x 1 boonleng users  100 Oct  2 14:23 update.sh*
-```
-
-## Creating Database
-
-Now, you are ready to create the RadarHub default database
-
-```shell
-python manage.py makemigrations frontend --database=data
-python manage.py makemigrations
-python manage.py migrate
-```
-
-You may check the staged migrations as
-
-```shell
-manage.py showmigrations frontend --database=data
-manage.py showmigrations
-```
-
-That's it, the project should be ready to go for more development or deployment.
-
-## Useful SQL Commands
-
-To login remotely, use:
-
-```shell
-psql -h localhost -U radarhub -W
-psql -h dcv01 -U radarhub -W
-psql -h dcv01 -U radarhub -d radarhub -W
-```
-
-Once in the `psql` terminal, some of these could be useful:
-
-```sql
-\d
-\du
-\dt
-SELECT column_name, data_type, character_maximum_length FROM information_schema.columns WHERE table_name = 'frontend_sweep';
-SELECT column_name, data_type, character_maximum_length FROM information_schema.columns WHERE table_name = 'frontend_day';
-SELECT grantee, table_name, privilege_type FROM information_schema.table_privileges WHERE table_schema = 'public';
+It might be prudent to check `/etc/sysctl.conf` for a line containing `vm.overcommit_memory`, but if the system is fresh it probably isn't configured. Use the commands below to set overcommit to mode 1.
 
 ```
+# Add vm.overcommit_memory=1 to sysctl
+echo "vm.overcommit_memory=1" | sudo tee -a /etc/sysctl.conf
 
-## Migrate PostgreSQL to Another Machine:
-
-On the source machine, edit `/etc/postgresql/12/main/pg_hba.conf` by adding the following line:
-
-```conf
-host    replication     postgres        10.197.14.0/24          trust
-```
-
-```shell
-sudo systemctl stop postgresql
-rm -rf /var/lib/postgresql/12/main/*
-sudo -u postgres pg_basebackup -h dwv05 -U postgres -D /var/lib/postgresql/12/main/
-```
-
-## Potential OS Limitations
-
-If webpack display a message like this:
-
-```text
-Watchpack Error (watcher): Error: ENOSPC: System limit for number of file watchers reached
-```
-
-Add the following line to `/etc/sysctl.conf`
-
-```conf
-fs.inotify.max_user_watches=16384
-```
-
-Then, run
-
-```shell
+# Reload without reboot
 sudo sysctl -p
 ```
 
-# Redis
+## Choose a Deployment Approach
 
-Be sure to have [redis] going for the [Channels] module every time you reboot the machine. Also, it is necessary to have `DEBUG = True` when using `python manage.py runserver 0:8000` for a local server. Otherwise, static assets cannot be fetched correctly. The [Django] configuration (`radarhub/settings.py`) is programmed to look for the environmental variable `DJANGO_DEBUG=true` and set `DEBUG = True`. I recommend adding the environmental variable `DJANGO_DEBUG=true` to your shell profile (e.g., `.bash_profile`). Otherwise, you could hardcode it but be sure to restore it to `False` in deployment.
+There are two approaches to deploying RadarHub via Docker Compose. The minimal approach does not require cloning the repository, but does require  Both approaches assume the host machine is online, connected to the internet, and its shell can be accessed (either locally or remotely via SSH).
 
-In short, add the following line to `.bash_profile`:
+* Deploy Only: download the `docker-compose.yml` file and use Docker Compose to pull the service images and deploy.
+* Build and Deploy: clone the RadarHub repo and use Docker Compose to build the images and deploy.
 
-```shell
-export DJANGO_DEBUG=true
+## Deploy Only
+
+*Coming Soon.* (Need to push built images to git.arrc.ou.edu container registry to make this work.)
+
+## Build and Deploy
+
+### Clone RadarHub
+
+The following steps should be performed on the machine which will host the RadarHub deployment. The user account that performs the following operations should have `sudo` access and be added to the `docker` group (See [Host Configuration](#host-configuration) above).
+
+On the deployment host, clone the repository:
+
+```bash
+git clone https://git.arrc.ou.edu/radar/radarhub.git
 ```
 
-## Redis Using Systemd (Recommended)
+The remaining instructions assume the `radarhub` repository directory is the working directory. Move into the radarhub directory:
 
-Running [Redis] through `systemd` allows you to configure the `supervisor.service`, which starts the RadarHub components, to start after the [Redis] service is active.
-
-Refer to [install-redis.md](https://gist.github.com/hackedunit/a53f0b5376b3772d278078f686b04d38) for instructions to install [Redis] from source.
-
-Use the recommended setting, included here for quick reference
-
-Configure through `/etc/systemd/system/redis.service` as:
-
-```conf
-[Unit]
-Description=Redis In-Memory Data Store
-After=network.target
-
-[Service]
-User=redis
-Group=redis
-ExecStart=/usr/local/bin/redis-server /etc/redis/redis.conf
-ExecStop=/usr/local/bin/redis-cli shutdown
-Restart=always
-
-[Install]
-WantedBy=multi-user.target
+```bash
+cd radarhub
 ```
 
-## Redis Using Docker
+### Create a .env file
 
-For running [redis] using [Docker]:
+Create a `.env` file with the appropriate values for the deployment environment (development vs. production). See [.env file](#env-file) below for more information.
 
-```shell
-docker run -p 6379:6379 -d redis:6
+```bash
+touch .env
+# {vi, vim, nano, emacs} .env
 ```
 
-# Develop RadarHub
+### Create a settings.json for RadarHub
 
-Be sure to have [redis] going for the [Channels] module every time you reboot the machine.
+Create a `settings.json` file and set the value of `RH_SETTINGS_JSON` in the `.env` file to the path to this file. A `settings.json` file looks something like this:
 
-Run three terminals:
-
-1. webpack
-
-```shell
-cd frontend
-npm run dev
+```json
+{
+    "radars": {
+      "px1000": { "name": "PX-1000", "prefix": "PX", "folder": "PX1000", "summary": "E4.0" },
+      "raxpol": { "name": "RaXPol", "prefix": "RAXPOL", "folder": "RaXPol", "summary": "E4.0" },
+      "px10k": { "name": "PX-10k", "prefix": "PX10K", "folder": "PX10k", "summary": "E4.0" },
+      "bs1": { "name": "Bistatic-1", "prefix": "BS1", "folder": "BS1", "summary": "E4.0" }
+    }
+  }
 ```
 
-2. main django server
+### Mount/Copy Radar Data
 
-```shell
-python manage.py runserver 0:8000
+> **_TODO_** This section should be flushed out when an file share (NFS?) for instances of RadarHub is documented. This will allow developers to load data in RadarHub without having to copy files from the production server to a development machine.
+
+Create a mount location (network share) on the host machine which has access to the radar data for RadarHub or copy some data to the host machine.
+
+Set the value of `RH_RADARHUB_DATA` and `RH_DATASHOP_DATA` in the `.env` file to the directory the radar data is located. This directory should have subdirectories for the various radar systems like so:
+
+```bash
+$ tree -L 1 /mnt/data
+/mnt/data
+├── PX1000
+├── PX10k
+└── RaXPol
 ```
 
-3. background worker
+### Docker Compose Up
 
-```shell
-python manage.py runworker backhaul
+To build and run the RadarHub deployment, run the following command:
+
+```bash
+docker compose up -d
 ```
 
-4. demo radar
+* `RH_DATABASE_HOST` - the hostname for the SQL database server (Postgres, [Docker Postgres]), this can be the name of the service that the `docker-compose.yml` file creates "db" or an external host address, if the DBMS is hosted elsewhere.
+This will pull and build the necessary images, configure the services (based on `.env`), and start the deployment. This deployment will persist and resume across reboots and persist database data. Database data will persist either to a docker volume on the local host or to the remote DBMS depending on the values specified in `.env` for `RH_DATABASE_HOST`, `RH_DATABASE_NAME`, `RH_DATABASE_USER`, and `RH_DATABASE_PASS` (See [.env file](#env-file) below for more information).
 
-```shell
-cd reporter
-dgen -v localhost:8000
+> **_NOTE_** The deployment process via Docker Compose builds the required images based on the `DockerFile` found in the RadarHub repository. This process requires access to the internet, specifically [hub.docker.com](https://hub.docker.com) and [arrc.ou.edu](https://arrc.ou.edu). If these sites are not available via DNS, then the build cannot successfully complete. You may use normal Docker configuration settings to proxy Docker Hub for the image pulls. The ARRC website is used to download static maps files and must be available.
+
+### Import Data (Once per Database Instance)
+
+If the local database instance created by `docker-compose.yml` is used, then the data will need to be imported into the database. If a remote DBMS instance is used, then it is likely the data is already in it. To import the radar data files into the database, run:
+
+```bash
+docker compose exec radarhub bash
 ```
 
-Off you go, you should be able to view the RadarHub interface through a web browser at http://localhost:8000 and tinker with the source codes and see the changes when you reload the page. Happy coding.
+Now, inside the `radarhub` service container, run:
 
-# Deploy RadarHub
-
-On a production server, the Ubuntu [Nginx]-[Supervisor] setup was recommended in the [Channels] documentation. A special account `radarhub` has been created to house the production codes. The instructions here is based on the assumption that everything is stored under `/home/radarhub/app`. To make an optimized `main.js`, compile the components as:
-
-```shell
-cd frontend
-npm run build
+```bash
+python dbtool.py -i /mnt/data/PX1000/2025/20250414
 ```
 
-## Nginx
+For each folder of radar data to be imported, modify the above command to import the required folder.
 
-Configure through the file `/etc/nginx/sites-available/radarhub` as:
+> **_TODO_** Make the `dbtool.py` import bulk data with a single, user-friendly command.
 
-```nginx
-upstream channels-backend {
-	server localhost:8000;
-}
+### Verify RadarHub is Up
 
-server {
-	listen 443;
-	server_name radarhub.arrc.ou.edu;
-	rewrite ^(.*)? http://$host$1 permanent;
-}
+Congratulations! RadarHub should now be live at the port specified by `RH_FE_HTTP_PORT` or `RH_FE_HTTPS_PORT` on the host machine (e.g. `http://localhost:8080`).
 
-server {
-	listen 80;
-	listen [::]:80;
-	server_name radarhub.arrc.ou.edu;
+If the deployment of RadarHub is not online, use the `docker compose logs` and `docker compose exec` commands to troubleshoot.
 
-	location ~ /(favicon.ico|apple-touch-icon.png|apple-touch-icon-precomposed.png) {
-		root /home/radarhub/app/frontend/static/images;
-	}
+## .env file
 
-	location /static/ {
-		root /home/radarhub/app/frontend;
-	}
+The following values should be added to a file called `.env` in the same directory as the `docker-compose.yml` file on the host. They will be used by Docker Compose as secrets passed to the services.
 
-	location / {
-		try_files $uri @proxy_to_app;
-	}
+* `RH_DJANGO_DEBUG` - controls whether the RadarHub Django app is run in Debug mode. Should be omitted or set to *"False"* for production environments. Set to *"True"* for additional logs and debug webpages in development environments.
+* `RH_DJANGO_SECRET` - sets the secret key used by Django for various secure web operations. See the Django [secret key] docs for more information. This should be set to a strong and secure value for production environments.
+* `RH_DATABASE_HOST` - the hostname of the SQL database server (Postgres, [Docker Postgres]), this is the name of the service that the `docker-compose.yml` file creates "db" or an external host address, if the DBMS is hosted elsewhere.
+* `RH_DATABASE_NAME` - the name of the RadarHub database in the DBMS.
+* `RH_DATABASE_USER` - the username of a user with access to the RadarHub database in the DBMS.
+* `RH_DATABASE_PASS` - the password of the user specified by `RH_DATABASE_USER` in the DBMS.
+* `RH_FE_HTTP_PORT` - the port to bind on the host machine at which RadarHub will be served via HTTP.
+* `RH_FE_HTTPS_PORT` - the port to bind on the host machine at which RadarHub will be served via HTTPS.
+* `RH_RADARHUB_DATA` - a directory location on the host machine to mount which provides radar data access to the `radarhub` service.
+* `RH_REDIS_HOSTPORT` - the host and port of the `redis` service.
+* `RH_DATASHOP_HOST` - the hostname of the `datashop` service.
+* `RH_DATASHOP_DATA` - a directory location on the host machine to mount which provides radar data access to the `datashop` service.
+* `RH_PGADMIN_EMAIL` - an email address to associate with the default account for PG Admin.
+* `RH_PGADMIN_PASS` - the password for the default account for PG Admin.
+* `RH_PGADMIN_PORT` - the port ot bind on the host machine at which PG Admin will be served via HTTP.
+* `RH_SETTINGS_JSON` - the file location on the host machine that contains the settings for the `radarhub` service.
+* `RH_LDM_PORT` - the port to bind on the host machine for the LDM service.
+* `RH_LDM_DATA` - a directory location on the host machine to mount which provides radar data acess to the `ldm` service.
 
-	location @proxy_to_app {
-		proxy_pass http://channels_backend;
+NOTE: `RH_DATASHOP_DATA` and `RH_RADARHUB_DATA` should be the same if both `radarhub` and `datashop` services are running on the same host.
 
-		proxy_http_version 1.1;
-		proxy_set_header Upgrade $http_upgrade;
-		proxy_set_header Connection 'upgrade';
-		proxy_set_header Host $host;
-		proxy_set_header X-Real-IP $remote_addr;
-		proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-		proxy_set_header X-Forwarded-Host $server_name;
-		proxy_set_header X-Accel-Buffering no;
-		proxy_buffering off;
-		proxy_cache off;
-	}
-}
+Example `.env` file:
+```bash
+RH_DJANGO_DEBUG=False
+RH_DJANGO_SECRET="django-insecure-5zk9_rg=98@@h+e6*iw63l9h*v_bo9+_xum)"
+RH_DATABASE_HOST="db"
+RH_DATABASE_NAME="radarhub"
+RH_DATABASE_USER="radarhub"
+RH_DATABASE_PASS="verysecurepassword1"
+RH_REDIS_HOSTPORT="redis://redis:6379"
+RH_FE_HTTP_PORT=8080
+RH_FE_HTTPS_PORT=8443
+RH_RADARHUB_DATA="./test-volumes/radarhub"
+RH_DATASHOP_DATA="./test-volumes/datashop"
+RH_DATASHOP_HOST="datashop"
+RH_PGADMIN_EMAIL="arrcengineering@groups.ou.edu"
+RH_PGADMIN_PASS="verysecurepassword2"
+RH_PGADMIN_PORT=9080
+RH_SETTINGS_JSON="./config/settings.json"
 ```
 
-and enable it using shell command as:
+# Development Environment (Dev Containers)
 
-```shell
-ln -s /etc/nginx/sites-available/radarhub /etc/nginx/sites-enabled/
-```
+A [Dev Container] configuration is provided to enable easy configuration of a development environment which closely matches the environment configuration for production while allowing for additional tooling. With the [Dev Containers extension] for [Visual Studio Code], use `Ctrl/Cmd + Shift + P` or `F1` to open the command palette and select `Dev Containers: Rebuild and Reopen in Container` to launch the Dev Container environment.
 
-To use the maintenance page, copy the file `frontend/templates/frontend/maintenance.html` to [nginx] root document folder, as:
+The file `.devcontainer/devcontainer.json` contains the configuration for the environment. See the [Dev Containers documentation] for instructions to customize the environment.
 
-```shell
-cp frontend/templates/frontend/maintenance.html /var/www/html/
-```
+The Dev Container environemnt uses the same container as the RadarHub service which provides Python, Node.js, and NPM. The RadarHub service container is based on the Debian Bookworm distro container. So, you can always `apt-get install` whatever additional tools you would like. The Dev Container configuration specification provides a convenient mechanism for automating additional tool/library installs as well. Just be sure to add any system packages to `radarhub.Dockerfile` if RadarHub will need them to function.
 
-Then, modify the section `location /` of `/etc/nginx/sites-available/default` as:
+# Development Environment (Non-Docker Compose)
 
-```nginx
-	location /favicon.ico {
-		root /home/radarhub/app/frontend/static/images;
-	}
+For the old instructions on setting up a machine to develop RadarHub without Docker Compose or Dev Containers, see [READMEDEV.md].
 
-	location / {
-		if (-f $document_root/maintenance.html) {
-			return 503;
-		}
-		# First attempt to serve request as file, then
-		# as directory, then fall back to displaying a 404.
-		try_files $uri $uri/ =404;
-	}
-
-	error_page 503 @maintenance;
-	location @maintenance {
-		rewrite ^(.*)$ /maintenance.html break;
-	}
-```
-
-To enable data compression, which could save bandwidth and improve performance, add these lines to `/etc/nginx/nginx.conf` under the `http` section as:
-
-```nginx
-http {
-	###
-
-	##
-	# Gzip Settings
-	##
-
-	gzip on;
-	gzip_vary on;
-	gzip_proxied any;
-	gzip_comp_level 6;
-	gzip_buffers 16 8k;
-	gzip_http_version 1.1;
-	gzip_min_length 256;
-    gzip_types
-        application/json
-        application/javascript
-        application/octet-stream
-        text/plain
-        text/html
-        text/css
-        text/xml;
-
-	###
-}
-```
-
-## Supervisor Using Systemd
-
-If you configured [Redis] through `systemd`, you can set up [supervisor] to start after [redis] is available.
-
-Configure through the file `/lib/systemd/system/supervisor.service` as:
-
-```conf
-[Unit]
-Description=Supervisor process control system for UNIX
-Documentation=http://supervisord.org
-After=redis.service
-Requires=redis.service
-ReloadPropagatedFrom=redis.service
-
-[Service]
-ExecStart=/usr/bin/supervisord -n -c /etc/supervisor/supervisord.conf
-ExecStop=/usr/bin/supervisorctl $OPTIONS shutdown
-ExecReload=/usr/bin/supervisorctl -c /etc/supervisor/supervisord.conf $OPTIONS reload
-KillMode=process
-Restart=on-failure
-RestartSec=50s
-Environment=PYTHONHASHSEED=0
-
-[Install]
-WantedBy=multi-user.target
-```
-
-## Configure Supervisor
-
-Configure through the file `/etc/supervisor/conf.d/radarhub.conf` as:
-
-```conf
-[fcgi-program:radarhub.frontend]
-user = radarhub
-directory = /home/radarhub/app
-environment = PYTHONUNBUFFERED=1
-socket = tcp://localhost:8000
-command = /home/radarhub/.pyenv/shims/python -m daphne -u /run/daphne/daphne%(process_num)d.sock --fd 0 --access-log /var/log/radarhub/access.log --proxy-headers radarhub.asgi:application
-numprocs = 2
-process_name = radarhub_%(process_num)d
-autostart = true
-autorestart = true
-redirect_stderr = true
-stdout_logfile = /var/log/radarhub/frontend.log
-stopwaitsecs = 5
-priority = 1
-
-[program:radarhub.backhaul]
-user = radarhub
-directory = /home/radarhub/app
-environment = PYTHONUNBUFFERED=1
-command = /home/radarhub/.pyenv/shims/python manage.py runworker backhaul
-autostart = true
-autorestart = true
-redirect_stderr = true
-stdout_logfile = /var/log/radarhub/backhaul.log
-stopwaitsecs = 5
-priority = 2
-
-[program:radarhub.dgen]
-user = radarhub
-command = /home/radarhub/app/reporter/dgen
-autostart = true
-autorestart = true
-redirect_stderr = true
-stdout_logfile = /var/log/radarhub/dgen.log
-stopwaitsecs = 5
-priority = 3
-```
-
-Create the run directory for socket
-
-```shell
-sudo mkdir /run/daphne
-sudo chown radarhub.radarhub /run/daphne/
-```
-
-Configure the file to be created at each boot through `/usr/lib/tmpfiles.d/daphne.conf` as:
-
-```conf
-d /run/daphne 0775 radarhub radarhub
-```
-
-Start the service as:
-
-```shell
-sudo supervisorctl reread
-sudo supervisorctl update
-sudo supervisorctl start all
-```
-
-A convenient script `restart.sh` is included to restart all services in a proper sequence in order to prevent channels getting full.
-
-```shell
-sudo restart.sh
-```
-
-Optionally, you can avoid using `sudo` by changing the ownership and permission of the file `/var/run/supervisor.sock` as:
-
-```shell
-chown radarhub.radarhub /var/run/supervisor.sock
-chmod g+rwx /var/run/supervisor.sock
-```
-
-## Django EventStream
-
-The migrations of [django_eventstream] is stored in where the package is installed. If you are using [pyenv] to manage your [Python] versions, the migration history can be removed using the following commands
-
-```shell
-folder=$(python -c "import django_eventstream; print(django_eventstream.__path__[0])")
-rm ${folder}/migrations/0*.py
-rm ${folder}/migrations/__pycache__/*.pyc
-```
-
-Useful command to test of the eventstream is working properly when setting `SIMULATE = True` in `radarhub.settings.py`:
-
-```shell
-curl -N http://localhost:8000/events/
-```
-
-## Logrotate
-
-Configure the `logrotate` utility to compress and rotate out old logs automatically through `/etc/logrotate.d/radarhub` as:
-
-```conf
-/var/log/radarhub/*.log {
-	daily
-	rotate 30
-	copytruncate
-	compress
-	missingok
-	notifempty
-}
-```
-
-Congratulations! You made it to the very end. Cheers!
-
-[channels]: https://channels.readthedocs.io
-[django]: https://www.djangoproject.com
-[django_eventstream]: https://github.com/fanout/django-eventstream
-[docker]: https://www.docker.com
-[nginx]: https://www.nginx.com
-[node.js]: https://nodejs.org
-[npm]: https://www.npmjs.com
-[python]: https://www.python.org
-[postgresql]: https://www.postgresql.org
-[pyenv]: https://github.com/pyenv/pyenv
-[react]: https://reactjs.org
-[redis]: https://redis.io
-[supervisor]: http://supervisord.org
+[docker compose]: https://docs.docker.com/compose/
+[docker engine]: https://docs.docker.com/engine/install/
+[linux post-install]: https://docs.docker.com/engine/install/linux-postinstall/
+[overcommit-accounting]: https://www.kernel.org/doc/Documentation/vm/overcommit-accounting
+[dev container]: https://code.visualstudio.com/docs/devcontainers/containers
+[dev containers extension]: https://marketplace.visualstudio.com/items/?itemName=ms-vscode-remote.remote-containers
+[dev containers documentation]: https://code.visualstudio.com/docs/devcontainers/create-dev-container
+[visual studio code]: https://code.visualstudio.com/
+[secret key]: https://docs.djangoproject.com/en/5.1/ref/settings/#std-setting-SECRET_KEY
+[docker postgres]: https://hub.docker.com/_/postgres/
+[readmedev.md]: ./READMEDEV.md

@@ -1,0 +1,96 @@
+services:
+  datashop:
+    build:
+      context: .
+      target: radarhub_datashop
+    image: radarhub-datashop
+    pull_policy: build
+    restart: unless-stopped
+    volumes:
+      - ${RH_DATASHOP_DATA}:/mnt/data
+  db:
+    image: postgres:17
+    pull_policy: weekly
+    restart: unless-stopped
+    # Recommended by postgres image documentation
+    # See: https://hub.docker.com/_/postgres/
+    shm_size: 128mb
+    environment:
+      - POSTGRES_DB_FILE=/run/secrets/database_name
+      - POSTGRES_USER_FILE=/run/secrets/database_user
+      - POSTGRES_PASSWORD_FILE=/run/secrets/database_pass
+    # See `PGDATA` at https://hub.docker.com/_/postgres/
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    # Use secrets to avoid situations where sensitive info leaks through container environment variables.
+    secrets:
+      - database_name
+      - database_user
+      - database_pass
+    ports:
+      - "${RH_DATABASE_PORT}:5432"
+    # We need to make sure the database is up and ready before we all our application to start.
+    # This healthcheck ensures the database is online and ready to service our requests.
+    # See,
+    # https://docs.docker.com/reference/compose-file/services/#healthcheck
+    # https://docs.docker.com/reference/dockerfile/#healthcheck
+    # https://stackoverflow.com/a/78603097/13542651
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d `cat $$POSTGRES_DB_FILE` -U `cat $$POSTGRES_USER_FILE` || exit 1"]
+      interval: 30s
+      timeout: 60s
+      retries: 5
+      start_period: 80s
+      start_interval: 5s
+  db-web:
+    image: dpage/pgadmin4
+    pull_policy: weekly
+    restart: unless-stopped
+    environment:
+      - PGADMIN_DEFAULT_EMAIL=${RH_PGADMIN_EMAIL}
+      - PGADMIN_DEFAULT_PASSWORD=${RH_PGADMIN_PASS}
+    ports:
+      - "${RH_PGADMIN_PORT}:80"
+    configs:
+      - source: pg-admin-servers.json
+        target: /pgadmin4/servers.json
+    volumes:
+      - pg-admin-data:/var/lib/pgadmin
+    depends_on:
+      db:
+        condition: service_healthy
+        restart: true
+
+# Using default options for volumes creates a local volume under the
+# "/var/lib/docker/volumes" directory on the host machine to persist data.
+# See, https://docs.docker.com/reference/compose-file/volumes/
+volumes:
+  db-data:
+  pg-admin-data:
+configs:
+  # This config file preconfigures PG Admin to know about the "db" Postgres service.
+  pg-admin-servers.json:
+    content: |
+      {
+        "Servers": {
+          "1": {
+            "Name": "RadarHub",
+            "Group": "Servers",
+            "Port": 5432,
+            "Username": "${RH_DATABASE_USER}",
+            "Host": "${RH_DATABASE_HOST}",
+            "MaintenanceDB": "postgres",
+            "ConnectionParameters": {
+              "sslmode": "prefer",
+              "connect_timeout": 10
+            }
+          }
+        }
+      }
+secrets:
+  database_name:
+    environment: "RH_DATABASE_NAME"
+  database_user:
+    environment: "RH_DATABASE_USER"
+  database_pass:
+    environment: "RH_DATABASE_PASS"

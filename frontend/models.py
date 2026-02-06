@@ -1,4 +1,4 @@
-# frontend/consumers.py
+# frontend/models.py
 #
 #   RadarHub
 #   Frontend models of the data
@@ -168,10 +168,10 @@ class Day(models.Model):
 
     def __repr__(self):
         self.fix_date()
-        return self.strfday(format="mid")
+        return self.strfday(style="mid")
 
     def __str__(self):
-        return self.strfday(format="mid")
+        return self.strfday(style="mid")
 
     def _vbar(self):
         b = "\033[48;5;238m"
@@ -181,14 +181,14 @@ class Day(models.Model):
         b += "\033[m"
         return b
 
-    def strfday(self, format="pretty"):
+    def strfday(self, style="pretty"):
         date = self.date.strftime(r"%Y%m%d") if self.date else "00000000"
         dot = colorize("●", dot_colors[self.weather_condition()])
-        if format == "short":
+        if style == "short":
             return f"Day('{self.name}', '{date}')"
-        elif format == "mid":
+        elif style == "mid":
             return f"Day('{self.name}', '{date}', {self.blue}, {self.green}, {self.orange}, {self.red})"
-        elif format == "raw":
+        elif style == "raw":
             return f"Day('{self.name}', '{date}', {self.blue}, {self.green}, {self.orange}, {self.red}) {dot} {self.count} {self.hourly_count} ({len(self.hourly_count)})"
         else:
 
@@ -202,8 +202,8 @@ class Day(models.Model):
             show = f"{self.name}-{date} {dot} {self._vbar()} {counts}"
         return show
 
-    def show(self, format=""):
-        print(self.strfday(format=format))
+    def show(self, style=""):
+        print(self.strfday(style=style))
 
     def fix_date(self):
         if self.date is None:
@@ -216,11 +216,11 @@ class Day(models.Model):
                 self.date = None
 
     @property
-    def day_string(self, format=f"%Y-%m-%d"):
+    def day_string(self, style=f"%Y-%m-%d"):
         if self.date is None:
             return None
         self.fix_date()
-        return self.date.strftime(format)
+        return self.date.strftime(style)
 
     @property
     def first_hour(self):
@@ -442,10 +442,10 @@ class Sweep(models.Model):
     class Meta:
         indexes = [models.Index(fields=["time"]), models.Index(fields=["name"])]
 
-    def __repr__(self, format=None):
+    def __repr__(self, style=None):
         datetimeString = self.time.strftime(r"%Y%m%d-%H%M%S")
         objectString = f"Sweep('{self.name}', '{datetimeString}', '{self.scan}', '{self.symbols}')"
-        if format == "full":
+        if style == "full":
             return f"{objectString} @ {self.path}"
         return objectString
 
@@ -495,14 +495,14 @@ class Sweep(models.Model):
             try:
                 self.data = radar.read(self.path, tarinfo=self.tarinfo)
             except:
-                logger.debug(f"{myname} Unable to read {self.path}")
+                logger.warning(f"{myname} Unable to read {self.path}")
                 return None
         else:
             self.data = datashop.get(self.path, tarinfo=self.tarinfo)
         if suppress:
             return
         if "products" not in self.data:
-            logger.info(f"{myname} {self} has no products (check storage)")
+            logger.warning(f"{myname} {self} has no products (check storage)")
             return None
         products = self.data["products"]
         output = {k: v for k, v in self.data.items() if k != "products"}
@@ -638,6 +638,9 @@ class Sweep(models.Model):
         if datashop is not None:
             myname = colorize("Sweep.useDataShop()", "green")
             logger.info(f"{myname} client already exists")
+            return
+        if settings.DATASHOP is None:
+            datashop = None
             return
         with lock:
             if ":" in settings.DATASHOP:
