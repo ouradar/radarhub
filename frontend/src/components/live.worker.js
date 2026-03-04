@@ -117,6 +117,7 @@ function connect(target, url) {
       // Control data in JSON
       const text = new TextDecoder().decode(e.data.slice(1));
       const dict = JSON.parse(text);
+      console.log("live.worker Control", dict);
       if (dict.pathway == pathway) {
         self.postMessage({
           type: "control",
@@ -139,9 +140,9 @@ function connect(target, url) {
       const letter = text[0];
       let response = null;
       if (letter == "N") {
-        response = ` 👎🏼 ${text.slice(1)} <div class='emotion'>😿</div>`;
+        response = ` 👎🏼 ${text} <div class='emotion'>😿</div>`;
       } else if (letter == "A") {
-        response = ` 👍🏼 ${text.slice(1)} <div class='emotion'>👻</div>`;
+        response = ` 👍🏼 ${text} <div class='emotion'>👻</div>`;
       }
       if (response) {
         self.postMessage({
@@ -182,13 +183,13 @@ function connect(target, url) {
         type: "scope",
         payload: scope,
       });
-    } else if (type == enums.RadialZ) {
+    } else if (type >= enums.RadialZ && type <= enums.RadialR) {
       // Display of a radial of Z
       const payload = rayParser.parse(new Uint8Array(e.data));
       payload.azimuth = ((payload.au16e * 180.0) / 32768.0).toFixed(2);
       payload.elevation = ((payload.ei16e * 180.0) / 32768.0).toFixed(2);
       let x, y, z;
-      const rs = payload.rs * 0.1;
+      const rs = payload.rs * 0.0001;
       const re = (512 * (payload.rd * 0.0001)).toFixed(2);
       payload.points = [];
       [x, y, z] = unitVectorFromElevationAzimuthInShort(payload.ei16s, payload.au16s);
@@ -211,6 +212,12 @@ function connect(target, url) {
       self.postMessage({
         type: "ray",
         payload: payload,
+      });
+    } else if (type == enums.ClearScreen) {
+      console.log("Clear screen command received");
+      self.postMessage({
+        type: "action",
+        payload: "cls",
       });
     }
   };

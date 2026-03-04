@@ -113,33 +113,38 @@ WSGI_APPLICATION = "radarhub.wsgi.application"
 
 # Database
 
-PG_HOST = load_env_var("RH_DATABASE_HOST", "")
-PG_PORT = load_env_var("RH_DATABASE_PORT", "5432")
-PG_DBNAME = load_env_var("RH_DATABASE_NAME", "")
-PG_DBUSER = load_env_var("RH_DATABASE_USER", "")
-PG_DBPASS = load_env_var("RH_DATABASE_PASS", "")
+if DEBUG:
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "HOST": PG_HOST,
-        "PORT": PG_PORT,
-        "NAME": PG_DBNAME,
-        "USER": PG_DBUSER,
-        "PASSWORD": PG_DBPASS,
+    DATABASE_DIR = BASE_DIR / "database"
+
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": DATABASE_DIR / "db.sqlite3",
+        }
     }
-}
 
-# DATABASE_DIR = BASE_DIR / "database"
+    # DATABASE_ROUTERS = ["radarhub.dbrouter.DbRouter"]
 
-# DATABASES = {
-#     "default": {
-#         "ENGINE": "django.db.backends.sqlite3",
-#         "NAME": DATABASE_DIR / "db.sqlite3",
-#     }
-# }
+else:
 
-# DATABASE_ROUTERS = ["radarhub.dbrouter.DbRouter"]
+    PG_HOST = load_env_var("RH_DATABASE_HOST", "")
+    PG_PORT = load_env_var("RH_DATABASE_PORT", "5432")
+    PG_DBNAME = load_env_var("RH_DATABASE_NAME", "")
+    PG_DBUSER = load_env_var("RH_DATABASE_USER", "")
+    PG_DBPASS = load_env_var("RH_DATABASE_PASS", "")
+
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "HOST": PG_HOST,
+            "PORT": PG_PORT,
+            "NAME": PG_DBNAME,
+            "USER": PG_DBUSER,
+            "PASSWORD": PG_DBPASS,
+        }
+    }
+
 
 # Password validation
 # https://docs.djangoproject.com/en/3.2/ref/settings/#auth-password-validators

@@ -309,16 +309,26 @@ class ScopeB extends Component {
   }
 
   render() {
+    // return (
+    //   <div className="fill" ref={(x) => (this.mount = x)}>
+    //     <Colorbar
+    //       {...this.props}
+    //       id="colorbar"
+    //       style={this.style}
+    //       palette={this.palette.image}
+    //       onClick={this.props.onColorbarClick}
+    //       count={this.state.count}
+    //     />
+    //   </div>
+    // );
     return (
-      <div className="fill" ref={(x) => (this.mount = x)}>
-        <Colorbar
-          {...this.props}
-          id="colorbar"
-          style={this.style}
-          palette={this.palette.image}
-          onClick={this.props.onColorbarClick}
-          count={this.state.count}
-        />
+      <div>
+        <SectionHeader name="scope-b" />
+        <div className="scopeWrapper roundCorner">
+          <div className="scopeDouble">
+            <div className="fill" ref={(x) => (this.mount = x)}/>
+          </div>
+        </div>
       </div>
     );
   }
@@ -488,7 +498,7 @@ class ScopeB extends Component {
     geo.viewport = { x: 0, y: 0, width: w, height: h };
     geo.fontport = { x: l, y: b, width: this.fontmap.width, height: this.fontmap.height };
     geo.needsUpdate = false;
-    console.log("geo.spline", geo.spline);
+    // console.log("geo.spline", geo.spline);
   }
 
   draw() {
