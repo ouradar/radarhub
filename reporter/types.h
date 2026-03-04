@@ -8,7 +8,7 @@ enum RadarHubType {
     RadarHubTypeReserve4        = 4,             //
     RadarHubTypeScope           = 5,             // Scope data in binary
     RadarHubTypeResponse        = 6,             // Plain text response
-    RadarHubTypeReserved7       = 7,             //
+    RadarHubTypeClearScreen     = 7,             //
     RadarHubTypeReserved8       = 8,             //
     RadarHubTypeReserved9       = 9,             //
     RadarHubTypeReserved10      = 10,            //

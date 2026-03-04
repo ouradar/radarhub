@@ -17,6 +17,7 @@ import os
 import sys
 import json
 import time
+import struct
 import signal
 import argparse
 import textwrap
@@ -32,6 +33,19 @@ from common import colorize
 
 with open("../frontend/package.json") as fid:
     __version__ = json.load(fid)["version"]
+
+
+def n2deg(n):
+    return n * 360.0 / 65536.0
+
+
+# Home-made Tukey window here, insteading importing scipy
+def tukeywin(n=100, alpha=0.1):
+    w = np.ones(n)
+    a = int(alpha * n)
+    w[:a] = 0.5 - 0.5 * np.cos(-np.arange(a) / a * np.pi)
+    w[-a:] = w[:a][::-1]
+    return w
 
 
 class client(websocket.WebSocketApp):
@@ -86,10 +100,13 @@ class client(websocket.WebSocketApp):
 
 
 class Reporter:
-    def __init__(self, name, host, verbose=0):
+    slice_index = 3
+
+    def __init__(self, name, host, verbose=0, control=2):
         self.name = name
         self.host = host
         self.verbose = verbose
+        self.control = control
         self.wantActive = True
         self.connected = False
         self.go = True
@@ -115,23 +132,15 @@ class Reporter:
 
     def run(self):
         k = 0
-        f = 15
+        f = 30
         s = 1 / f
         ht = int(0.5 / s)
 
-        a = 25000  # Amplitude in 16-bit ADU
-        N = 1000  # number of samples
-        n = 1000  # noise magnitude
+        a = 25000  # Signal amplitude in 16-bit ADU
+        n = 1000  # Noise amplitude in 16-bit ADU
+        N = 500  # number of samples (current GUI capped at 512 samples)
         t = np.arange(N, dtype=np.float32) / N
         pulse = np.zeros((2 * N,), dtype=np.int16)
-
-        # Home-made Tukey window here, insteading importing scipy
-        def tukeywin(n=100, alpha=0.1):
-            w = np.ones(n)
-            a = int(alpha * n)
-            w[:a] = 0.5 - 0.5 * np.cos(-np.arange(a) / a * np.pi)
-            w[-a:] = w[:a][::-1]
-            return w
 
         w = a * tukeywin(N)
 
@@ -149,6 +158,8 @@ class Reporter:
         j = 1
         while self.wantActive:
             # Ascope
+            #
+            # Emulate some kind of linear chirp with noise and phase
             omega = 0.1 * (t + self.rate * 777.0 * t**2 - j)
             if self.go:
                 pulse = np.hstack(
@@ -166,12 +177,55 @@ class Reporter:
             payload = RadarHubType.Scope.to_bytes(1, "little") + bytearray(pulse)
             self.ws.send(payload)
 
-            # Health
+            # Health - String
+            #
+            # Just rotate among the health strings in global variable healths
             if j % ht == 0:
                 k = int(j / ht) % hdepth
                 payload = RadarHubType.Health.to_bytes(1, "little") + bytes(healthStrings[k], "utf-8")
                 self.ws.send(payload)
 
+            # Ray
+            #
+            # Header - a struct with
+            #   j: uint8, some kind of counter
+            #   els: int16, -32768-32767, start elevation (-180.0 to 180.0 deg)
+            #   ele: int16, -32768-32767, end elevation (-180.0 to 180.0 deg)
+            #   azs: uint16, 0-65535, start azimuth (0 to 360.0 deg)
+            #   aze: uint16, 0-65535, end azimuth (0 to 360.0 deg)
+            #   rs: uint16, range start in 0.1 km, e.g. 10 for 1 km
+            #   rd: uint16, range delta in 0.1 km
+            #   n: uint16, 0-65535, count
+
+            if j % 120 == 0:
+                # print("action.cls")
+                head = struct.pack("<bhhHHHHH", 0, 0, 0, 0, 0, 0, 0, 0)
+                payload = RadarHubType.ClearScreen.to_bytes(1, "little") + head
+                self.ws.send(payload)
+
+            # Here's just to simulate something
+            # ele = (j // 10) % 16384
+            ele = int(1.5 / 360 * 65536)
+            azs = int(((j % 120 + 300) % 360) / 360 * 65536)
+            aze = int(((j % 120 + 301) % 360) / 360 * 65536)
+            rs = 100
+            rd = 600
+            head = struct.pack("<bhhHHHHH", 0, ele, ele, azs, aze, rs, rd, N)
+            # Using NEXRAD level-2 data encoding
+            # Z in [-32.0    ... 95.5]             Zi = (Z) x 2 + 64
+            # V in [-16.0    ... 15.875]           Vi = (V) x 8 + 128
+            # W in [ -0.05   ... 12.7]             Wi = (W) x 20 + 1
+            # D in [-10.0    ... 15.5]             Di = (D) x 10 + 100
+            # P in [  -PI    ... PI*(N-1)/N]       Pi = (P) x 128 / M_PI + 129
+            # R in [  0.0    ... 1.079]
+            samples = (np.linspace(32, 200, N) + np.random.randint(-2, 3, size=N)).astype(np.uint8)
+            payload = RadarHubType.RadialZ.to_bytes(1, "little") + head + bytearray(samples)
+            self.ws.send(payload)
+
+            # print(
+            #     f"\r{j:03d} : EL {n2deg(ele):.2f}° / AZ {n2deg(aze):.2f}°   {samples[0]} {samples[1]} {samples[2]} ... {samples[-2]} {samples[-1]} ({len(samples)})",
+            #     end="",
+            # )
             time.sleep(s)
             j += 1
 
@@ -418,57 +472,7 @@ def handleOpen(ws):
     message = json.dumps({"pathway": R.name, "command": "radarGreet", "radar": "Demo"})
     payload = RadarHubType.Handshake.to_bytes(1, "little") + bytes(message, "utf-8")
     ws.send(payload)
-    controls = {
-        "name": R.name,
-        "Controls": [
-            {"Label": "Go", "Command": "t y"},
-            {"Label": "Stop", "Command": "t z"},
-            {"Label": "Try Me 1", "Command": "t w 1"},
-            {"Label": "Try Me 2", "Command": "t w 2"},
-            {"Label": "PRF 1,000 Hz (84 km)", "Command": "t prf 1000"},
-            {"Label": "PRF 1,475 Hz (75 km)", "Command": "t prf 1475"},
-            {"Label": "PRF 2,000 Hz (65 km)", "Command": "t prf 2000"},
-            {"Label": "PRF 3,000 Hz (40 km)", "Command": "t prf 3003"},
-            {"Label": "PRF 4,000 Hz (28 km)", "Command": "t prf 4000"},
-            {"Label": "PRF 5,000 Hz (17.6 km)", "Command": "t prf 5000"},
-            {"Label": "Stop Pedestal", "Command": "p stop"},
-            {"Label": "Park", "Command": "p point 0 90"},
-            {"Label": "DC PSU On", "Command": "h pow on"},
-            {"Label": "DC PSU Off", "Command": "h pow off"},
-            {"Label": "Measure Noise", "Command": "t n"},
-            {"Label": "Transmit Toggle", "Command": "t tx"},
-            {"Label": "10us pulse", "Command": "t w s10"},
-            {"Label": "12us LFM", "Command": "t w q0412"},
-            {"Label": "20us pulse", "Command": "t w s20"},
-            {"Label": "50us pulse", "Command": "t w s50"},
-            {"Label": "TFM + OFM", "Command": "t w ofm"},
-            {"Label": "OFM", "Command": "t w ofmd"},
-            {"Label": "1-tilt EL 2.4 deg @ 18 deg/s", "Command": "p vol p 2.4 300 18"},
-            {
-                "Label": "5-tilt VCP @ 45 deg/s",
-                "Command": "p vol p 2 300 45/p 4 300 45/p 6 300 45/p 8 300 45/p 10 300 45",
-            },
-            {
-                "Label": "5-tilt VCP @ 25 deg/s",
-                "Command": "p vol p 2 300 25/p 4 300 25/p 6 300 25/p 8 300 25/p 10 300 25",
-            },
-            {
-                "Label": "5-tilt VCP @ 18 deg/s",
-                "Command": "p vol p 2 300 18/p 4 300 18/p 6 300 18/p 8 300 18/p 10 300 18",
-            },
-            {
-                "Label": "5-tilt VCP @ 12 deg/s",
-                "Command": "p vol p 2 300 12/p 4 300 12/p 6 300 12/p 8 300 12/p 10 300 12",
-            },
-            {
-                "Label": "6-tilt VCP @ 18 deg/s",
-                "Command": "p vol p 2 300 18/p 4 300 18/p 6 300 18/p 8 300 18/p 10 300 18/p 12 300 18",
-            },
-        ],
-    }
-    controlString = json.dumps(controls)
-    payload = RadarHubType.Control.to_bytes(1, "little") + bytes(controlString, "utf-8")
-    ws.send(payload)
+    updateControls(ws, version=R.control)
 
 
 def handleClose(ws, code, message):
@@ -479,6 +483,7 @@ def handleClose(ws, code, message):
 
 def handleMessage(ws, message):
     global R
+    controlsNeedUpdate = False
     if R.verbose:
         show = colorize(message, "yellow")
         print(f"ONMESSAGE {show}")
@@ -500,12 +505,109 @@ def handleMessage(ws, message):
         R.go = True
         R.rate = 5.0
         reply = f"ACK {message}"
+    elif message == "slice -":
+        R.slice_index = max(1, R.slice_index - 1)
+        print(f"R.slice_index -> {R.slice_index}")
+        reply = f"ACK {message}"
+        controlsNeedUpdate = True
+    elif message == "slice +":
+        R.slice_index = min(20, R.slice_index + 1)
+        reply = f"ACK {message}"
+        controlsNeedUpdate = True
     else:
         reply = f"NAK {message}"
     payload = RadarHubType.Response.to_bytes(1, "little") + bytes(reply, "utf-8")
     if R.verbose:
         show = colorize(reply, "green")
         print(f"REPLY {show} ({len(payload)})")
+    ws.send(payload)
+    if controlsNeedUpdate:
+        updateControls(ws, version=R.control)
+
+
+def updateControls(ws, version=2):
+    print("Making controls ...")
+    if version == 1:
+        controls = {
+            "pathway": R.name,
+            "control": [
+                {"Label": "Go", "Command": "t y"},
+                {"Label": "Stop", "Command": "t z"},
+                {"Label": "Try Me 1", "Command": "t w 1"},
+                {"Label": "Try Me 2", "Command": "t w 2"},
+                {"Label": f"Slice {R.slice_index}", "Left": "slice -", "Right": "slice +"},
+                {"Label": "PRF 1,000 Hz (84 km)", "Command": "t prf 1000"},
+                {"Label": "PRF 1,475 Hz (75 km)", "Command": "t prf 1475"},
+                {"Label": "PRF 2,000 Hz (65 km)", "Command": "t prf 2000"},
+                {"Label": "PRF 3,000 Hz (40 km)", "Command": "t prf 3003"},
+                {"Label": "PRF 4,000 Hz (28 km)", "Command": "t prf 4000"},
+                {"Label": "PRF 5,000 Hz (17.6 km)", "Command": "t prf 5000"},
+                {"Label": "Stop Pedestal", "Command": "p stop"},
+                {"Label": "Park", "Command": "p point 0 90"},
+                {"Label": "DC PSU On", "Command": "h pow on"},
+                {"Label": "DC PSU Off", "Command": "h pow off"},
+                {"Label": "Measure Noise", "Command": "t n"},
+                {"Label": "Transmit Toggle", "Command": "t tx"},
+                {"Label": "10us pulse", "Command": "t w s10"},
+                {"Label": "12us LFM", "Command": "t w q0412"},
+                {"Label": "20us pulse", "Command": "t w s20"},
+                {"Label": "50us pulse", "Command": "t w s50"},
+                {"Label": "TFM + OFM", "Command": "t w ofm"},
+                {"Label": "OFM", "Command": "t w ofmd"},
+                {"Label": "1-tilt EL 2.4 deg @ 18 deg/s", "Command": "p vol p 2.4 300 18"},
+                {
+                    "Label": "5-tilt VCP @ 45 deg/s",
+                    "Command": "p vol p 2 300 45/p 4 300 45/p 6 300 45/p 8 300 45/p 10 300 45",
+                },
+                {
+                    "Label": "5-tilt VCP @ 25 deg/s",
+                    "Command": "p vol p 2 300 25/p 4 300 25/p 6 300 25/p 8 300 25/p 10 300 25",
+                },
+                {
+                    "Label": "5-tilt VCP @ 18 deg/s",
+                    "Command": "p vol p 2 300 18/p 4 300 18/p 6 300 18/p 8 300 18/p 10 300 18",
+                },
+                {
+                    "Label": "5-tilt VCP @ 12 deg/s",
+                    "Command": "p vol p 2 300 12/p 4 300 12/p 6 300 12/p 8 300 12/p 10 300 12",
+                },
+                {
+                    "Label": "6-tilt VCP @ 18 deg/s",
+                    "Command": "p vol p 2 300 18/p 4 300 18/p 6 300 18/p 8 300 18/p 10 300 18/p 12 300 18",
+                },
+            ],
+        }
+    else:
+        controls = {
+            "pathway": R.name,
+            "control": [
+                {
+                    "section": "Main",
+                    "items": [
+                        {"Label": "Bring Up", "Command": "up"},
+                        {"Label": "Bring Down", "Command": "down"},
+                        {"Label": "Park", "Command": "t y"},
+                        {"Label": "Standby", "Command": "t z"},
+                        {"Label": f"Slice {R.slice_index}", "Left": "slice -", "Right": "slice +"},
+                        {"Label": "Try Me 1", "Command": "t w 1"},
+                        {"Label": "Try Me 2", "Command": "t w 2"},
+                    ],
+                },
+                {
+                    "section": "VCP",
+                    "items": [
+                        {"Label": "PPI 1", "Command": "scan ppi1"},
+                        {"Label": "PPI 2", "Command": "scan ppi2"},
+                        {"Label": "RHI 1", "Command": "scan rhi1"},
+                        {"Label": "RHI 2", "Command": "scan rhi2"},
+                        {"Label": "Sector 1", "Command": "scan sec1"},
+                        {"Label": "Sector 2", "Command": "scan sec2"},
+                    ],
+                },
+            ],
+        }
+    controlString = json.dumps(controls)
+    payload = RadarHubType.Control.to_bytes(1, "little") + bytes(controlString, "utf-8")
     ws.send(payload)
 
 
@@ -534,6 +636,14 @@ def main():
         dest="ssl",
         help="foces SSL to be on. Otherwise, it is inferred from\n" "the port number, i.e., 443 on, else off",
     )
+    parser.add_argument(
+        "-c",
+        dest="control",
+        default=2,
+        type=int,
+        choices=[1, 2],
+        help="text specifies the control layout version to send to the client.\n" "Default is 2.",
+    )
     parser.add_argument("-v", dest="verbose", default=0, action="count", help="increases verbosity")
     parser.add_argument("host", nargs="?", default="localhost:8000", help="host with or without port number")
     args = parser.parse_args()
@@ -541,7 +651,7 @@ def main():
     signal.signal(signal.SIGINT, handleSignals)
 
     global R
-    R = Reporter(args.name, args.host, verbose=args.verbose)
+    R = Reporter(args.name, args.host, verbose=args.verbose, control=args.control)
     R.start()
 
 

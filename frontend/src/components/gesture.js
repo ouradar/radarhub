@@ -193,7 +193,7 @@ class Gesture {
         let deltaX = e.offsetX - this.pointX;
         let deltaY = this.pointY - e.offsetY;
         if (this.mouseDown && (deltaX != 0 || deltaY != 0)) {
-          if (e.altKey) {
+          if (e.altKey || e.metaKey) {
             this.tiltInProgress = true;
           } else if (e.ctrlKey) {
             this.rollInProgress = true;
@@ -211,7 +211,7 @@ class Gesture {
           if (e.shiftKey) {
             this.panInProgress = true;
             // console.log("pan mode");
-          } else if (e.altKey) {
+          } else if (e.altKey || e.metaKey) {
             this.tiltInProgress = true;
             // console.log("tilt mode");
           } else if (e.ctrlKey) {

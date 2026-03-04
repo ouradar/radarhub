@@ -19,8 +19,9 @@ import { Splash } from "./splash";
 import { TopBar } from "./topbar";
 import { Layout } from "./layout";
 import { Health } from "./health";
+import { Control } from "./control";
 import { ScopeB } from "./scope-b";
-import { Scope2 } from "./scope2";
+import { Sweep } from "./sweep";
 import { Navigation } from "./navigation";
 import { HelpPage } from "./help";
 
@@ -49,6 +50,7 @@ export function App(props) {
 
   const [, handleUpdate] = React.useReducer((x) => {
     // console.debug(`AppC.handleUpdate x = ${x}`);
+    console.log(`%cApp.handleUpdate%c`, nameStyle, "");
     return x + 1;
   }, 0);
 
@@ -125,17 +127,26 @@ export function App(props) {
 
   const view = (
     <div className="fullHeight">
-      <div className="spacerTop" />
-      <div className="fullHeightMinusTopbar">
-        <ScopeB fifo={ingest.current?.data.ray} colors={user.current.preference.colors} />
-      </div>
+      <Sweep
+        gravity={(isMobile && "top") || "right"}
+        colors={user.current.preference.colors}
+        fifo={ingest.current?.data.ray}
+        origin={props.origin}
+        onOverlayLoad={(x = 1) => {
+          if (x == 1 && ingest.current.state.liveUpdate === false) {
+            ingest.current.connect();
+          }
+          setProgress(Math.min(x + 0.5, 1.0));
+        }}
+      />
     </div>
   );
   const dashboard = (
     <div className="fullHeightScrollable">
       <div className="spacerTop" />
       <Health dict={ingest.current.data.health} />
-      <Scope2 data={ingest.current.data} colors={user.current.preference.colors} />
+      <Control ingest={ingest.current} />
+      <ScopeB fifo={ingest.current?.data.ray2} colors={user.current.preference.colors} />
     </div>
   );
   return (

@@ -37,6 +37,7 @@ class Live extends Ingest {
       health: { time: 0 },
       control: { time: 0 },
       ray: new FIFOBuffer(),
+      ray2: new FIFOBuffer(),
     };
 
     this.connect = this.connect.bind(this);
@@ -62,6 +63,7 @@ class Live extends Ingest {
       this.data.health = payload;
     } else if (type == "control") {
       this.data.control = payload;
+      console.log("Live.handleMessage control", this.data.control);
     } else if (type == "scope") {
       //if (this.state.tic < 5) console.log(payload);
       this.data.ch1 = payload.ch1;
@@ -72,7 +74,13 @@ class Live extends Ingest {
     } else if (type == "ray") {
       payload.viewNeedsClear = this.state.viewNeedsClear;
       this.data.ray.enqueue(payload);
+      this.data.ray2.enqueue(payload);
       this.state.viewNeedsClear = false;
+    } else if (type == "action") {
+      if (payload == "cls") {
+        this.clearView();
+        console.log(`%clive.handleMessage() action: cls`, nameStyle, "");
+      }
     }
     this.onUpdate(this.state.tic++);
   }
