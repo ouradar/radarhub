@@ -242,6 +242,11 @@ class Browser extends Component {
   componentDidUpdate() {
     const archive = this.props.archive;
     if (archive.grid == null || archive.grid.tic == this.state.tic) {
+      console.log(
+      `%cBrowser.componentDidUpdate%c early return`,
+      nameStyle,
+      ""
+      );
       return;
     }
     this.setState({ tic: archive.grid.tic });
@@ -334,7 +339,7 @@ class Browser extends Component {
           <div id="filesViewportHeader"></div>
           {this.state.subsetItems.map((item) => (
             <Button
-              key={`f-${item.label.slice(0, 20)}`}
+              key={`f-${item.label}`}
               variant="file"
               onClick={() => {
                 archive.loadIndex(item.index);

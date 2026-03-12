@@ -20,8 +20,8 @@ services:
       - RH_DJANGO_SECRET_FILE=/run/secrets/django_secret
       - RH_REDIS_HOSTPORT=${RH_REDIS_HOSTPORT}
       - RH_DATASHOP_HOST=${RH_DATASHOP_HOST}
-    # volumes:
-    #   - ${RH_RADARHUB_DATA}:/mnt/data
+    volumes:
+      - ${RH_RADARHUB_DATA}:/mnt/data
     secrets:
       - django_secret
       - database_name

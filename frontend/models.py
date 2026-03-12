@@ -553,10 +553,11 @@ class Sweep(models.Model):
         if verbose > 1:
             logger.debug(f"{myname} {source}  {parts['time']}  {symbols}")
         time = datetime.datetime.strptime(parts["time"], r"%Y%m%d-%H%M%S").replace(tzinfo=tzinfo)
-        query = Sweep.objects.filter(time=time, name=parts["name"])
+        query = Sweep.objects.filter(time=time, name=parts["name"], scan=parts["scan"])
         if not query:
             logger.debug(f"{myname} {source} not found in database")
             return None
+        # logger.debug(f"{myname} query length = {query.count()}")
         sweep = query.first()
         data = sweep.load(symbols=symbols, finite=finite, verbose=verbose)
         if data is None:

@@ -47,7 +47,7 @@ let state = {
   update: "scan",
   length: 1,
   sweeps: [],
-  verbose: 0,
+  verbose: 2,
 };
 const nameStyle = "background: #bf9140; color: white; padding: 2px 4px; border-radius: 3px; margin: -2px 0";
 const frameCount = 15;
@@ -369,8 +369,10 @@ function createSweep(name = "20130520-190001-E2.6-Z") {
     `${components[1].slice(4, 6)} UTC`;
   const mode = components[2][0];
   const symbol = components[3];
+  const timestamp = dayjs.utc(timeString).unix();
   const angle = parseFloat(components[2].slice(1));
   const scan = mode == "A" ? "Az " + angle.toFixed(1) : mode == "E" ? "El " + angle.toFixed(1) : components[2];
+  const uid = timestamp + (angle + 180.0) / 360.0;
   // Pad an extra azimuth and elevation
   return {
     name,
@@ -380,8 +382,9 @@ function createSweep(name = "20130520-190001-E2.6-Z") {
     nb: 4,
     nr: 3,
     nx: 0,
+    uid: uid,
     age: "long time ago",
-    time: dayjs.utc(timeString).unix(),
+    time: timestamp,
     titleString: `${timeString}  ${scan}°`,
     infoString: "No data",
     sweepElevation: mode == "E" ? angle : 0.0,

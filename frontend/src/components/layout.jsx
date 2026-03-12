@@ -15,13 +15,15 @@ export function Layout(props) {
     const minLeftPanelWidth = props.minLeftPanelWidth || 400;
     const minRightPanelWidth = props.minRightPanelWidth || 500;
     const maxRightPanelWidth = props.maxRightPanelWidth || 300;
-    const storageName = props.name || "split-archive-w";
+    const storageName = props.name || "split-layout-w";
     var w = localStorage.getItem(storageName);
+    console.log(`Layout.useEffect: w = ${w} -> ${props.name}   window.innerWidth = ${window.innerWidth}`);
     if (w) {
       w = clamp(parseFloat(JSON.parse(w)), minRightPanelWidth, window.innerWidth - minLeftPanelWidth);
     } else {
       w = maxRightPanelWidth;
     }
+    console.log(`Layout.useEffect: w = ${w}`);
     let v = (w / window.innerWidth) * 100;
     Split(["#split-panel-left", "#split-panel-right"], {
       sizes: [100 - v, v],

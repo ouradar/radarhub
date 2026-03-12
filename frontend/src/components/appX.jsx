@@ -226,7 +226,7 @@ export function App(props) {
             </div>
           )) || (
             <div>
-              <Layout name="split-archive-width" left={view} right={browser} />
+              <Layout name="split-archive-width" minRightPanelWidth={300} left={view} right={browser} />
               <HelpPage open={showHelpSheet} onClose={() => setShowHelpSheet(false)} />
             </div>
           )}

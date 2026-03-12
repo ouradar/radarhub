@@ -323,6 +323,7 @@ class Product extends GLView {
       return;
     }
     this.assets = this.props.sweeps.map((sweep) => ({
+      uid: sweep.uid,
       time: sweep.time,
       data: this.regl.texture({
         shape: [sweep.nr, sweep.nb],
@@ -363,7 +364,7 @@ class Product extends GLView {
     if (this.mount === null) return;
     if (
       this.props.sweeps.length != this.assets.length ||
-      (this.props.sweeps.length > 0 && this.assets.length > 0 && this.props.sweeps[0].time != this.assets[0].time)
+      (this.props.sweeps.length > 0 && this.assets.length > 0 && this.props.sweeps[0].uid != this.assets[0].uid)
     ) {
       this.updateAssets();
     } else if (

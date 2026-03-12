@@ -1,5 +1,5 @@
 //
-//  appX.js - Replacement of app5
+//  appC.js - Live View and Control
 //  RadarHub
 //
 //  This is a controller
@@ -46,7 +46,6 @@ export function App(props) {
   const isMobile = detectMob();
 
   let key = 0;
-  let timeout = null;
 
   const [, handleUpdate] = React.useReducer((x) => {
     // console.debug(`AppC.handleUpdate x = ${x}`);
@@ -175,7 +174,7 @@ export function App(props) {
             </div>
           )) || (
             <div>
-              <Layout name="split-live-width" left={view} right={dashboard} />
+              <Layout name="split-live-width" minRightPanelWidth={500} left={view} right={dashboard} />
               <HelpPage open={showHelpSheet} onClose={() => setShowHelpSheet(false)} />
             </div>
           )}
