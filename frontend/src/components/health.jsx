@@ -10,8 +10,8 @@ import { SectionHeader } from "./section-header";
 import { prettyString } from "./common";
 
 function styleFromEnum(x) {
-  const enumStyle = ["normal", "ready", "alert", "old", "blue", "purple", ""];
-  return enumStyle[Math.min(x, enumStyle.length - 1)];
+  const enumStyle = ["normal", "ready", "alert", "old", "blue", "purple", "unknown"];
+  return enumStyle[Math.min(Math.max(x, 0), enumStyle.length - 1)];
 }
 
 function IndicatorLight(props) {
@@ -26,7 +26,7 @@ function IndicatorLight(props) {
 
 function IndicatorLabel(props) {
   let style = "labelValue " + styleFromEnum(props.value["Enum"]);
-  let value = prettyString(props.value["Value"]);
+  let value = prettyString(String(props.value["Value"]));
   return (
     <div className="labelIndicator">
       <div className={style}>{value}</div>
@@ -39,9 +39,10 @@ function Health(props) {
   // Split health indicators into two sets: LEDs and Labels
   const leds = {};
   const labels = {};
-  for (let [key, value] of Object.entries(props.dict)) {
-    if (typeof value == "object" && "Value" in value) {
-      if (typeof value["Value"] == "boolean") {
+  for (const key in props.dict) {
+    const value = props.dict[key];
+    if (typeof value === "object" && "Value" in value) {
+      if (typeof value["Value"] === "boolean") {
         leds[key] = value;
       } else {
         labels[key] = value;

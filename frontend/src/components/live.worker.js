@@ -123,6 +123,7 @@ function connect(target, url) {
           type: "control",
           payload: dict.control,
         });
+        // console.log(dict);
       } else {
         console.log(`dict.pathway = ${dict.pathway} /= ${pathway}`);
       }
@@ -134,6 +135,7 @@ function connect(target, url) {
         type: "health",
         payload: health,
       });
+      // console.log("Health", health);
     } else if (type == enums.Response) {
       // Response of a command
       const text = new TextDecoder().decode(e.data.slice(1));
