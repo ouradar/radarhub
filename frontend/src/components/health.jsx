@@ -10,7 +10,7 @@ import { SectionHeader } from "./section-header";
 import { prettyString } from "./common";
 
 function styleFromEnum(x) {
-  const enumStyle = ["normal", "ready", "alert", "old", "blue", "purple", "unknown"];
+  const enumStyle = ["normal", "ready", "alert", "purple", "blue", "old", "unknown"];
   return enumStyle[Math.min(Math.max(x, 0), enumStyle.length - 1)];
 }
 
