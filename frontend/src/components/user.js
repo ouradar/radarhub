@@ -42,11 +42,16 @@ class User {
       this.save();
     }
     this.setMode(this.preference.mode);
-    console.log("preference", this.preference);
   }
 
   save() {
-    localStorage.setItem(key, JSON.stringify(this.preference));
+    const to_save = {
+      mode: this.preference.mode,
+      agree: this.preference.agree,
+      update: this.preference.update,
+    }
+    localStorage.setItem(key, JSON.stringify(to_save));
+    console.log(`%cUser%c`, nameStyle, "", to_save);
   }
 
   greet() {
@@ -92,7 +97,6 @@ class User {
 
   nextMode() {
     let mode = { auto: "light", light: "dark", dark: "auto" }[this.preference.mode];
-    // console.log(`%cUser%c ${mode}`, nameStyle, "");
     this.setMode(mode);
   }
 
@@ -103,7 +107,6 @@ class User {
 
   setAgree(mode = true) {
     this.preference.agree = ([true, false].includes(mode) && mode) || false;
-    console.log(`%cUser.setAgree%c ${mode}`, nameStyle, "");
     this.save();
   }
 

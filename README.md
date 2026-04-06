@@ -135,8 +135,6 @@ Create a `settings.json` file and set the value of `RH_SETTINGS_JSON` in the `.e
     "radars": {
       "px1000": { "name": "PX-1000", "prefix": "PX", "folder": "PX1000", "summary": "E4.0" },
       "raxpol": { "name": "RaXPol", "prefix": "RAXPOL", "folder": "RaXPol", "summary": "E4.0" },
-      "px10k": { "name": "PX-10k", "prefix": "PX10K", "folder": "PX10k", "summary": "E4.0" },
-      "bs1": { "name": "Bistatic-1", "prefix": "BS1", "folder": "BS1", "summary": "E4.0" }
     }
   }
 ```

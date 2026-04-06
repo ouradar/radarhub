@@ -584,7 +584,7 @@ class Sweep(models.Model):
             parts = parts.groupdict()
             day = Day.objects.filter(name=parts["name"])
         if not day.exists():
-            logger.warning(f"Sweep.location() {source} not found")
+            logger.warning(f"Sweep.location() {source} not found. Using default ...")
             return {**origin, "last": "20090103"}
         day = day.latest("date")
         ymd = day.date.strftime(r"%Y%m%d")
@@ -599,12 +599,13 @@ class Sweep(models.Model):
         query = Sweep.objects.filter(time__range=[ss, ee], name=name)
         if not query:
             message = colorize(f"{name} not found", "red")
-            logger.warning(f"{myname} {message}")
+            logger.warning(f"{myname} {message}. Using default ...")
             return {**origin, "last": ymd}
         sweep = query.first()
         try:
             data = sweep.load()
         except:
+            logger.warning(f"{myname} Failed to load data for {name}. Using default ...")
             return {**origin, "last": ymd}
         if hasattr(data["latitude"], "mask") and (data["latitude"].mask or data["longitude"].mask):
             date = datetime.datetime.fromtimestamp(data["time"]).strftime(r"%Y%m%d-%H%M%S")

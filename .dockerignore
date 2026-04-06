@@ -1,8 +1,19 @@
+**/__pycache__
+**/node_modules
+**/migrations
+*.a
+*.o
+*.log
 # Don't copy a .env file into a container!!!
 .env
+.DS_Store
 test-volumes/
+database/
+
 # Ignore configuration files so changes to them don't trigger builds.
 # We use the config mechanism in the Dockerfile to apply configuration changes.
 nginx.conf
 nginx-radarhub.conf
 settings.json
+package-lock.json
+webpack-output.json

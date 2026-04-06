@@ -273,6 +273,7 @@ def xz_folder(folder, **kwargs):
     if parts:
         parts = parts.groupdict()
         name = parts["name"]
+        scan = parts["scan"]
     else:
         logger.error(f"Error. Unable to determine name from basename {basename}")
         return
@@ -389,7 +390,7 @@ def xz_folder(folder, **kwargs):
         keys = sorted(keys)
         entries = Sweep.objects.filter(time__range=time_range, name=name)
         if len(entries) == 0:
-            logger.debug(f"No Swwep entries for {name} {time_range}. Overriding quick_insert = True ...")
+            logger.debug(f"No Swwep entries for {name}/{scan} {time_range}. Overriding quick_insert = True ...")
             quick_insert = True
 
         if quick_insert:

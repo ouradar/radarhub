@@ -1,14 +1,14 @@
 services:
   # Put RadarHub service first, we care about this the most.
-  radarhub:
+  frontend:
     # The following three directives set up Compose to build the radarhub image on every launch.
     # See the documentation for Compose build specification and pull policy:
     # https://docs.docker.com/reference/compose-file/build/
     # https://docs.docker.com/reference/compose-file/services/#pull_policy
     build:
       context: .
-      target: radarhub_radarhub
-    image: radarhub
+      target: radarhub_frontend
+    image: radarhub_frontend
     pull_policy: build
     restart: unless-stopped
     environment:
@@ -50,11 +50,11 @@ services:
         condition: service_healthy
         # Restart radar hub if the database service is updated.
         restart: true
-  radarhub-web:
+  web:
     build:
       context: .
       target: radarhub_web
-    image: radarhub-web
+    image: web
     pull_policy: build
     restart: unless-stopped
     ports:
@@ -66,7 +66,7 @@ services:
       - source: rh-web-nginx-radarhub.conf
         target: /etc/nginx/conf.d/nginx-radarhub.conf
     depends_on:
-      radarhub:
+      frontend:
         condition: service_healthy
       datashop:
         condition: service_started
@@ -74,7 +74,7 @@ services:
     build:
       context: .
       target: radarhub_backhaul
-    image: radarhub-backhaul
+    image: radarhub_backhaul
     pull_policy: build
     restart: unless-stopped
     environment:
@@ -100,25 +100,58 @@ services:
       # The RadarHub service runs database migrations on startup.
       # This services uses a database connection.
       # Therefore, this service should wait for RadarHub to be healthy before starting.
-      radarhub:
+      frontend:
         condition: service_healthy
+  fifo2db:
+    build:
+      context: .
+      target: radarhub_fifo2db
+    image: radarhub_fifo2db
+    pull_policy: build
+    restart: unless-stopped
+    environment:
+      - DJANGO_DEBUG=${RH_DJANGO_DEBUG}
+      - RH_DATABASE_HOST=${RH_DATABASE_HOST}
+      - RH_DATABASE_NAME_FILE=/run/secrets/database_name
+      - RH_DATABASE_USER_FILE=/run/secrets/database_user
+      - RH_DATABASE_PASS_FILE=/run/secrets/database_pass
+      - RH_DJANGO_SECRET_FILE=/run/secrets/django_secret
+      - RH_DATASHOP_HOST=${RH_DATASHOP_HOST}
+      - RH_LDM_HOST=${RH_LDM_HOST}
+    volumes:
+      - ${RH_DATASHOP_DATA}:/mnt/data
+      - fifo-data:/mnt
+    secrets:
+      - django_secret
+      - database_name
+      - database_user
+      - database_pass
+    configs:
+      - source: rh-settings.json
+        target: /etc/radarhub/settings.json
+    depends_on:
+      datashop:
+        condition: service_started
+      db:
+        condition: service_healthy
+        restart: true
   datashop:
     build:
       context: .
       target: radarhub_datashop
-    image: radarhub-datashop
-    pull_policy: build
+    image: radarhub_datashop
+    pull_policy: if_not_present
     restart: unless-stopped
     volumes:
       - ${RH_DATASHOP_DATA}:/mnt/data
   redis:
     image: redis
     command: redis-server --appendonly no --save ""
-    pull_policy: weekly
+    pull_policy: if_not_present
     restart: unless-stopped
   db:
     image: postgres:17
-    pull_policy: weekly
+    pull_policy: if_not_present
     restart: unless-stopped
     # Recommended by postgres image documentation
     # See: https://hub.docker.com/_/postgres/
@@ -148,36 +181,38 @@ services:
       retries: 5
       start_period: 80s
       start_interval: 5s
-  db-web:
-    image: dpage/pgadmin4
-    pull_policy: weekly
-    restart: unless-stopped
-    environment:
-      - PGADMIN_DEFAULT_EMAIL=${RH_PGADMIN_EMAIL}
-      - PGADMIN_DEFAULT_PASSWORD=${RH_PGADMIN_PASS}
-    ports:
-      - "${RH_PGADMIN_PORT}:80"
-    configs:
-      - source: pg-admin-servers.json
-        target: /pgadmin4/servers.json
-    volumes:
-      - pg-admin-data:/var/lib/pgadmin
-    depends_on:
-      db:
-        condition: service_healthy
-        restart: true
+  # db-web:
+  #   image: dpage/pgadmin4
+  #   pull_policy: if_not_present
+  #   restart: unless-stopped
+  #   environment:
+  #     - PGADMIN_DEFAULT_EMAIL=${RH_PGADMIN_EMAIL}
+  #     - PGADMIN_DEFAULT_PASSWORD=${RH_PGADMIN_PASS}
+  #   ports:
+  #     - "${RH_PGADMIN_PORT}:80"
+  #   configs:
+  #     - source: pg-admin-servers.json
+  #       target: /pgadmin4/servers.json
+  #   volumes:
+  #     - pg-admin-data:/var/lib/pgadmin
+  #   depends_on:
+  #     db:
+  #       condition: service_healthy
+  #       restart: true
   ldm:
     build:
       context: .
-      target: radarhub_ldm
-    image: radarhub-ldm
-    pull_policy: build
+      target: ldm
+    image: ldm
+    pull_policy: if_not_present
     restart: no
     ports:
       - "${RH_LDM_PORT}:388"
+      - "9000:9000"
     volumes:
+      - fifo-data:/mnt
       - ldm-data:/home/ldm/var
-      - ${RH_DATASHOP_DATA}:/media/data
+      - ${RH_DATASHOP_DATA}:/mnt/data
       - ${RH_LDM_ETC}:/home/ldm/etc
 # Using default options for volumes creates a local volume under the
 # "/var/lib/docker/volumes" directory on the host machine to persist data.
@@ -185,6 +220,7 @@ services:
 volumes:
   db-data:
   ldm-data:
+  fifo-data:
   pg-admin-data:
 configs:
   rh-settings.json:
@@ -194,24 +230,24 @@ configs:
   rh-web-nginx-radarhub.conf:
     file: ./docker/nginx-radarhub.conf
   # This config file preconfigures PG Admin to know about the "db" Postgres service.
-  pg-admin-servers.json:
-    content: |
-      {
-        "Servers": {
-          "1": {
-            "Name": "RadarHub",
-            "Group": "Servers",
-            "Port": 5432,
-            "Username": "${RH_DATABASE_USER}",
-            "Host": "${RH_DATABASE_HOST}",
-            "MaintenanceDB": "postgres",
-            "ConnectionParameters": {
-              "sslmode": "prefer",
-              "connect_timeout": 10
-            }
-          }
-        }
-      }
+  # pg-admin-servers.json:
+  #   content: |
+  #     {
+  #       "Servers": {
+  #         "1": {
+  #           "Name": "RadarHub",
+  #           "Group": "Servers",
+  #           "Port": 5432,
+  #           "Username": "${RH_DATABASE_USER}",
+  #           "Host": "${RH_DATABASE_HOST}",
+  #           "MaintenanceDB": "postgres",
+  #           "ConnectionParameters": {
+  #             "sslmode": "prefer",
+  #             "connect_timeout": 10
+  #           }
+  #         }
+  #       }
+  #     }
 secrets:
   django_secret:
     environment: "RH_DJANGO_SECRET"

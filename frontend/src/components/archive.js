@@ -81,11 +81,12 @@ class Archive extends Ingest {
       }
       this.updateAge();
       const latest = this.isLatestVolume();
-      if (!latest && this.state.liveUpdate !== "offline") {
-        this.disableLiveUpdate();
-      } else if (latest && this.state.liveUpdate === "offline") {
-        this.enableLiveUpdate();
-      }
+      console.log(`%carchive.handleMessage%c load   latest = ${latest}   liveUpdate = ${this.state.liveUpdate}`, nameStyle, "");
+      // if (!latest && this.state.liveUpdate !== "offline") {
+      //   this.disableLiveUpdate();
+      // } else if (latest && this.state.liveUpdate === "offline") {
+      //   this.enableLiveUpdate();
+      // }
       if (this.data.sweeps.length == 1) {
         this.showMessage(`${this.data.sweeps[0].name} loaded`);
       }
@@ -352,15 +353,16 @@ class Archive extends Ingest {
     }
     const scan = this.grid.items[this.grid.index].split("-")[2];
     const item = this.grid.itemsGrouped[scan].at(-1);
-    const currentHour = dayjs.utc().format("YYYYMMDD-HH00");
-    if (this.state.verbose > 1) {
-      console.debug(
-        `%carchive.isLatestVolume%c   ${currentHour} == ${this.grid.dateTimeString}   ${item.index} == ${this.grid.index}`,
-        nameStyle,
-        ""
-      );
-    }
-    return this.grid.dateTimeString == currentHour && item.index == this.grid.index;
+    // const currentHour = dayjs.utc().format("YYYYMMDD-HH00");
+    // if (this.state.verbose > 1) {
+    //   console.debug(
+    //     `%carchive.isLatestVolume%c   ${currentHour} == ${this.grid.dateTimeString}   ${item.index} == ${this.grid.index}`,
+    //     nameStyle,
+    //     ""
+    //   );
+    // }
+    // return this.grid.dateTimeString == currentHour && item.index == this.grid.index;
+    return item.index == this.grid.index;
   }
 
   navigateUp() {

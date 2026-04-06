@@ -1,27 +1,27 @@
 services:
   # Put RadarHub service first, we care about this the most.
-  radarhub:
+  frontend:
     # The following three directives set up Compose to build the radarhub image on every launch.
     # See the documentation for Compose build specification and pull policy:
     # https://docs.docker.com/reference/compose-file/build/
     # https://docs.docker.com/reference/compose-file/services/#pull_policy
     build:
       context: .
-      target: radarhub_radarhub
-    image: radarhub
+      target: radarhub_frontend
+    image: radarhub_frontend
     pull_policy: build
     restart: unless-stopped
+    ports:
+      - "8000:8000"
     environment:
       - DJANGO_DEBUG=${RH_DJANGO_DEBUG}
       - RH_DATABASE_HOST=${RH_DATABASE_HOST}
-      - RH_DATABASE_PORT=${RH_DATABASE_PORT}
       - RH_DATABASE_NAME_FILE=/run/secrets/database_name
       - RH_DATABASE_USER_FILE=/run/secrets/database_user
       - RH_DATABASE_PASS_FILE=/run/secrets/database_pass
       - RH_DJANGO_SECRET_FILE=/run/secrets/django_secret
       - RH_REDIS_HOSTPORT=${RH_REDIS_HOSTPORT}
       - RH_DATASHOP_HOST=${RH_DATASHOP_HOST}
-    # No need to mount the volume if we are using datashop
     # volumes:
     #   - ${RH_RADARHUB_DATA}:/mnt/data
     secrets:
@@ -48,38 +48,20 @@ services:
       redis:
         condition: service_started
       # db:
+      #   # Wait for the health check to be good for the database (pg_isready).
       #   condition: service_healthy
-  radarhub-web:
-    build:
-      context: .
-      target: radarhub_web
-    image: radarhub-web
-    pull_policy: build
-    restart: unless-stopped
-    ports:
-      - "${RH_FE_HTTP_PORT}:80"
-      - "${RH_FE_HTTPS_PORT}:443"
-    configs:
-      - source: rh-web-nginx.conf
-        target: /etc/nginx/nginx.conf
-      - source: rh-web-nginx-radarhub.conf
-        target: /etc/nginx/conf.d/nginx-radarhub.conf
-    depends_on:
-      radarhub:
-        condition: service_healthy
-      # datashop:
-      #   condition: service_started
+      #   # Restart radar hub if the database service is updated.
+      #   restart: true
   backhaul:
     build:
       context: .
       target: radarhub_backhaul
-    image: radarhub-backhaul
+    image: radarhub_backhaul
     pull_policy: build
     restart: unless-stopped
     environment:
       - DJANGO_DEBUG=${RH_DJANGO_DEBUG}
       - RH_DATABASE_HOST=${RH_DATABASE_HOST}
-      - RH_DATABASE_PORT=${RH_DATABASE_PORT}
       - RH_DATABASE_NAME_FILE=/run/secrets/database_name
       - RH_DATABASE_USER_FILE=/run/secrets/database_user
       - RH_DATABASE_PASS_FILE=/run/secrets/database_pass
@@ -100,14 +82,13 @@ services:
       # The RadarHub service runs database migrations on startup.
       # This services uses a database connection.
       # Therefore, this service should wait for RadarHub to be healthy before starting.
-      radarhub:
+      frontend:
         condition: service_healthy
   redis:
     image: redis
     command: redis-server --appendonly no --save ""
-    pull_policy: weekly
+    pull_policy: if_not_present
     restart: unless-stopped
-
 configs:
   rh-settings.json:
     file: ${RH_SETTINGS_JSON}

@@ -49,12 +49,17 @@ function overview() {
 #		systemctl status redis --no-pager --lines 0
 #	fi
 
-	if [ -f /lib/systemd/system/supervisor.service ]; then
-		echo
-		systemctl status supervisor --no-pager --lines 0
-	fi
+	# if [ -f /lib/systemd/system/supervisor.service ]; then
+	# 	echo
+	# 	systemctl status supervisor --no-pager --lines 0
+	# fi
 
-	echo
+    systemctl status mnt-data.mount --no-pager --lines 0
+    echo
+    systemctl status nginx --no-pager --lines 0
+    echo
+    # systemctl status radarhub --no-pager --lines 0
+	# echo
 
 	if [[ "${DJANGO_DEBUG}" == "true" && -d "${home_log}" ]]; then
 		# Logs through common.dailylog with dailyfile = True
