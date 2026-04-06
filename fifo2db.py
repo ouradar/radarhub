@@ -47,7 +47,7 @@ for item in radars.values():
     item["step"] = 0
     item["count"] = 0
 
-datashop = radar.product.Client(n=1, host="localhost", port=50000)
+datashop = None
 
 
 def signalHandler(sig, frame):
@@ -79,6 +79,8 @@ def proper(file, root="/mnt/data", verbose=0):
     filename = f"{root}/{sub}/{dayTree}/_original/{basename}"
     if not os.path.exists(filename):
         filename = f"{root}/{sub}/{dayTree}/{basename}"
+    if not os.path.exists(filename):
+        filename = f"{root}/{dayTree}/{basename}"
     if not os.path.exists(filename):
         logger.info(f"proper() Could not find {basename}")
         filename = None
@@ -146,33 +148,35 @@ def process(source):
     else:
         file = source
     if file is None:
-        logger.info(f"{colorize(source, 43)} {missing}")
+        logger.warning(f"{colorize(source, 43)} {missing}")
         return
     basename = os.path.basename(file)
     parts = radar.re_3parts.search(basename)
     if parts is None:
-        logger.debug(f"{file} {ignore}")
+        logger.info(f"{file} {ignore}")
         return
     parts = parts.groupdict()
     name = parts["name"]
+    scan = parts["scan"]
     item = next((x for x in radars.values() if x["prefix"] == name), None)
     if item is None:
-        logger.info(f"{colorize(source, 43)} {ignore}")
+        logger.warning(f"{colorize(source, 43)} {ignore}")
         return
     time = datetime.datetime.strptime(parts["time"], r"%Y%m%d-%H%M%S").replace(tzinfo=tzinfo)
-    sweep = Sweep.objects.filter(time=time, name=name)
+    sweep = Sweep.objects.filter(time=time, name=name, scan=scan)
     if sweep:
-        logger.debug(f"Sweep {name}-{time} exists.")
+        logger.info(f"Sweep {name}-{time} exists.")
         return
-    # data, tarinfo = radar.read(file, want_tarinfo=True)
-    data, tarinfo = datashop.get(file, want_tarinfo=True)
+    if datashop:
+        data, tarinfo = datashop.get(file, want_tarinfo=True)
+    else:
+        data, tarinfo = radar.read(file, want_tarinfo=True)
     if data is None:
         logger.error(f"Failed opening file {file}")
         return
     if tarinfo is None:
         tarinfo = {}
     kind = data["kind"]
-    scan = parts["scan"]
     # symbols = list(data["products"].keys())
     symbols = " ".join(list(data["products"].keys()))
     sweep = Sweep(time=time, name=name, kind=kind, scan=scan, symbols=symbols, path=file, tarinfo=tarinfo)
@@ -315,7 +319,7 @@ def read(pipe="/tmp/radarhub.fifo"):
 
             files = files.split("\n")
             for file in files:
-                logger.debug(f"read() -> '{file}' ({len(file)})")
+                logger.info(f"read() -> '{file}' ({len(file)})")
                 if file == initstring or len(file) == 0:
                     continue
                 # At this point, the filename is considered good
@@ -343,14 +347,18 @@ def main():
         Examples:
             {__prog__} -v
             {__prog__} 10.197.14.59
+            {__prog__} 10.197.14.59:50000
             {__prog__} -p /tmp/radarhub.fifo
+            {__prog__} -d radarhub-datashop-1 -p /tmp/radarhub.fifo
         """
         ),
         epilog="Copyright (c) Boonleng Cheong",
     )
+
     parser.add_argument("source", default=None, type=str, nargs="?", help="source to retrieve files")
-    parser.add_argument("--port", default=9000, type=int, help="sets the port (default = 9000)")
+    parser.add_argument("-d", "--datashop", default=None, type=str, help="datashop host")
     parser.add_argument("-p", dest="pipe", action="store_true", help="reads from a pipe")
+    parser.add_argument("--port", default=9000, type=int, help="sets the port (default = 9000)")
     parser.add_argument(
         "-t",
         dest="test",
@@ -369,7 +377,12 @@ def main():
     args = parser.parse_args()
 
     # Set logger level to INFO by default
-    logging.basicConfig(format=log_format, level=logging.DEBUG if args.verbose else logging.INFO)
+    logging.basicConfig(format=log_format, level=logging.DEBUG if args.verbose > 1 else logging.INFO)
+
+    if args.datashop:
+        global datashop
+        logger.info(f"Connecting to datashop at {args.datashop}:50000 ...")
+        datashop = radar.product.Client(n=1, host=args.datashop, port=50000)
 
     # Populate the default source if not specified
     if args.source is None:
@@ -405,6 +418,7 @@ def main():
     # catchup()
 
     if args.pipe:
+        logger.info(f"Reading from pipe {args.source} ...")
         read(args.source)
     else:
         listen(args.source, port=args.port)

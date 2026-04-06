@@ -160,8 +160,13 @@ class Browser extends Component {
         padding += h;
         start++;
       }
+      console.log(`%cBrowser.handleScroll%c delta = ${delta}  start = ${start}  padding = ${padding}  ${padding + this.value.subsetDepth * h} <=? ${heightMinusHeaderFooter}  h = ${h}`, nameStyle, "");
       if (padding + this.value.subsetDepth * h <= heightMinusHeaderFooter) {
-        this.scroller.addStretch();
+        let count = Math.ceil((heightMinusHeaderFooter - padding - this.value.subsetDepth * h) / h);
+        console.log(`%cBrowser.handleScroll%c count = ${count}`, nameStyle, "");
+        for (let k = 0; k < count; k++) {
+          this.scroller.addStretch();
+        }
       } else {
         this.scroller.resetStretch();
       }
@@ -211,7 +216,11 @@ class Browser extends Component {
       this.value.subsetStart = start;
       this.value.subsetDepth = items.length;
       this.value.hourlyStart = hourlyStart;
-      this.setState({ subsetItems: items });
+      if (items.length > 0) {
+        this.setState({ subsetItems: items });
+      } else {
+        console.log(`%cBrowser.handleScroll%c empty items`, nameStyle, "");
+      }
     }
     this.value.headPadding = padding;
     this.setState({ headPadding: padding });
@@ -242,14 +251,8 @@ class Browser extends Component {
   componentDidUpdate() {
     const archive = this.props.archive;
     if (archive.grid == null || archive.grid.tic == this.state.tic) {
-      console.log(
-      `%cBrowser.componentDidUpdate%c early return`,
-      nameStyle,
-      ""
-      );
       return;
     }
-    this.setState({ tic: archive.grid.tic });
 
     const grid = this.props.archive.grid;
     const { body, stem, bodyPlusStems, marginMinusHeader, heightMinusHeaderFooter } = this.param;
@@ -291,6 +294,14 @@ class Browser extends Component {
           }
           this.handleScroll(-0.25 * delta);
         }, 17);
+        this.setState({ tic: archive.grid.tic });
+        console.log(
+          `%cBrowser.componentDidUpdate%c` +
+          ` early navigate return`,
+          nameStyle,
+          ""
+        );
+        console.log(this.state.subsetItems.length, this.state.headPadding);
         return;
       }
     } else {
@@ -319,7 +330,7 @@ class Browser extends Component {
     this.value.hourlyStart = hourlyStart;
     this.value.headPadding = padding;
     this.value.taskPending = false;
-    this.setState({ subsetItems: subsetItems, headPadding: padding });
+    this.setState({ subsetItems: subsetItems, headPadding: padding, tic: archive.grid.tic });
   }
 
   render() {

@@ -44,7 +44,7 @@ RUN cd frontend && \
     npm run build
 
 # Collect the static files for the frontend to use in the "radarhub_radarhub" stage.
-RUN python manage.py collectstatic --noinput
+RUN python manage.py collectstatic --noinput || true
 
 # An ENTRYPOINT directive should be defined by each image which extends this one.
 
@@ -52,10 +52,10 @@ RUN python manage.py collectstatic --noinput
 ###################
 # RADARHUB IMAGE  #
 ###################
-FROM radarhub_base AS radarhub_radarhub
+FROM radarhub_base AS radarhub_frontend
 
-# Script to migrate database and launch radarhub
-ENTRYPOINT [ "/app/docker/entrypoint.radarhub.sh" ]
+# Script to migrate database and launch radarhub frontend
+ENTRYPOINT [ "/app/docker/entrypoint.frontend.sh" ]
 
 
 ###################
@@ -66,6 +66,13 @@ FROM radarhub_base AS radarhub_backhaul
 # Script to launch backhaul
 ENTRYPOINT [ "/app/docker/entrypoint.backhaul.sh" ]
 
+##################
+# FIFO2DB IMAGE  #
+##################
+FROM radarhub_base AS radarhub_fifo2db
+
+# Script to launch fifo2db
+ENTRYPOINT [ "/app/docker/entrypoint.fifo2db.sh" ]
 
 ###################
 # DATASHOP IMAGE  #
@@ -115,7 +122,7 @@ COPY --from=radarhub_base /var/www/html/static/ /var/www/html/static/
 ##############
 # LDM IMAGE  #
 ##############
-FROM rockylinux:8-minimal AS radarhub_ldm
+FROM rockylinux:8-minimal AS ldm
 
 ARG VALIDATE=0
 
@@ -135,10 +142,12 @@ COPY docker/ldm-install-root-actions.sh ./install_ldm_root_actions.sh
 COPY docker/ldm-util util
 COPY docker/entrypoint.ldm.sh /entrypoint.sh
 
-RUN microdnf install wget spax gcc make git rsyslog perl man \
+RUN microdnf update -y && \
+    microdnf install -y epel-release && \
+    microdnf install -y wget spax gcc make git rsyslog perl man \
     libstdc++-devel libxml2-devel zlib-devel bzip2 \
     curl sudo cronie net-tools chrony procps \
-    bc lsof tree && \
+    bc lsof tree parallel && \
     microdnf clean all && \
     rm -rf /var/cache/yum && \
     MACH=$(arch) && \
@@ -153,11 +162,8 @@ RUN microdnf install wget spax gcc make git rsyslog perl man \
         curl -sSL $GOSU_URL.asc -o /tmp/gosu.asc ; \
         GNUPGHOME="$(mktemp -d)" ; \
         KEY=B42F6819007F00F88E364FD4036A9C25BF357DD4 ; \
-        for server in $(shuf -e hkp://keyserver.ubuntu.com:80 \
-                                keyserver.ubuntu.com \
-                                keyserver.pgp.com \
-                                pgp.mit.edu \
-                                keys.openpgp.org) ; do \
+        for server in $(shuf -e keyserver.ubuntu.com \
+                                hkp://keyserver.ubuntu.com:80 ) ; do \
             gpg --batch --keyserver "$server" --recv-keys "$KEY" && break || : ; \
         done ; \
         gpg --batch --verify /tmp/gosu.asc /bin/gosu ; \

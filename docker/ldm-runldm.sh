@@ -41,7 +41,7 @@ fi
 # Create a FIFOShare
 ${LDM_HOME}/misc/fifoshare/fifoshare -q /var/tmp/incoming.fifo -l ${LDM_HOME}/var/logs/fifoshare.log &
 
-# In case of unclean shutdown, remove pid and lck files
+# In case of unclean shutdown, remove pid and lock files
 cecho "Running 'ldmadmin clean'."
 ldmadmin clean
 for d in "${LDM_HOME}/var/" "${LDM_HOME}/var/queues/"
