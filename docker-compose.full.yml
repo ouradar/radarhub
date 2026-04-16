@@ -205,7 +205,7 @@ services:
       target: ldm
     image: ldm
     pull_policy: if_not_present
-    restart: no
+    restart: unless-stopped
     ports:
       - "${RH_LDM_PORT}:388"
       - "9000:9000"
