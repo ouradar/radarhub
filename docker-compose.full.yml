@@ -12,6 +12,7 @@ services:
     pull_policy: build
     restart: unless-stopped
     environment:
+      - DJANGO_INIT=${RH_DJANGO_INIT}
       - DJANGO_DEBUG=${RH_DJANGO_DEBUG}
       - RH_DATABASE_HOST=${RH_DATABASE_HOST}
       - RH_DATABASE_NAME_FILE=/run/secrets/database_name
@@ -142,15 +143,24 @@ services:
     image: radarhub_datashop
     pull_policy: if_not_present
     restart: unless-stopped
+    environment:
+      - RH_DATASHOP_PORT=${RH_DATASHOP_PORT}
     volumes:
       - ${RH_DATASHOP_DATA}:/mnt/data
+    healthcheck:
+      test: ["CMD-SHELL", "sh -ec \"printf 'ping\\r\\n' | nc -w 2 127.0.0.1 ${RH_DATASHOP_PORT} | tr -d '\\r' | grep -qx 'pong'\""]
+      interval: 60s
+      timeout: 3s
+      retries: 3
+      start_period: 80s
+      start_interval: 5s
   redis:
     image: redis
     command: redis-server --appendonly no --save ""
     pull_policy: if_not_present
     restart: unless-stopped
   db:
-    image: postgres:17
+    image: postgres:18
     pull_policy: if_not_present
     restart: unless-stopped
     # Recommended by postgres image documentation
@@ -162,7 +172,7 @@ services:
       - POSTGRES_PASSWORD_FILE=/run/secrets/database_pass
     # See `PGDATA` at https://hub.docker.com/_/postgres/
     volumes:
-      - db-data:/var/lib/postgresql/data
+      - db-data:/var/lib/postgresql
     # Use secrets to avoid situations where sensitive info leaks through container environment variables.
     secrets:
       - database_name

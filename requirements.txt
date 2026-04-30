@@ -1,5 +1,5 @@
 asgiref
-blib-py
+blib-py>=1.7.2
 channels
 channels_redis
 daphne
@@ -12,10 +12,9 @@ multiprocess
 netCDF4
 numpy
 oauthlib
-pyparsing
 psycopg2-binary
+radar-data>=1.5.1
 setproctitle
 tqdm
 Twisted[tls,http2]
 websocket_client
-radar-data

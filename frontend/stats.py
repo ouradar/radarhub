@@ -21,13 +21,10 @@ def profile(request):
     myname = colorize("stats.profile()", "green")
     logger.debug(f"{myname}   {colored_variables(request)}")
     user = get_user(request)
-    try:
-        email = user.email
-    except:
-        email = None
+    email = getattr(user, "email", "None")
     data = {
         "ip": get_client_ip(request),
-        "user": email or "None",
+        "user": email,
         "emoji": ":sun:" if email else ":sun_behind_small_cloud:",
         "message": "There is no message at this moment",
     }
@@ -116,7 +113,7 @@ def size(request):
 def relay(request):
     myname = colorize("stats.relay()", "green")
     headers = dict(request.headers)
-    if "localhost" not in headers.get("Host"):
+    if "localhost" not in headers.get("Host", {}):
         return JsonResponse({"status": "error", "message": "Not allowed"}, status=403)
     try:
         data = json.loads(request.body)

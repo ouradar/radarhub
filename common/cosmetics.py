@@ -34,7 +34,7 @@ log_format = "%(asctime)s %(levelname)-7s %(message)s"
 log_indent = " " * 32
 
 
-def colorize(text, color="white", end="\033[m"):
+def colorize(text, color: int | str = "white", end="\033[m"):
     if isinstance(color, int):
         return f"\033[38;5;{color}m{text}{end}"
     elif color in colors:
@@ -160,7 +160,12 @@ def colored_variables(*vars, **kwargs):
     sep = kwargs.get("sep", "   ")
     frame = inspect.currentframe()
     frame = inspect.getouterframes(frame)[1]
-    string = inspect.getframeinfo(frame[0]).code_context[0].strip()
+    if frame is None:
+        return ""
+    frame = inspect.getframeinfo(frame[0])
+    if frame is None or frame.code_context is None:
+        return ""
+    string = frame.code_context[0].strip()
     source = string[string.rfind("(") + 1 : string.find(")")]
     names = source.split(",")
     text = []

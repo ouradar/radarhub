@@ -9,7 +9,6 @@ blob/*.docx
 screenshot
 test-volumes
 
-cnn-models
 database
 frontend/migrations
 frontend/migrations/[0-9]*.py
@@ -18,6 +17,8 @@ frontend/static/frontend
 frontend/static/images
 frontend/static/maps
 frontend/static/media
+frontend/static/scripts
+frontend/static/secrets
 screenshot
 screenlog.*
 *.a
@@ -25,13 +26,14 @@ screenlog.*
 # Programs, etc.
 .DS_Store
 package-lock.json
-config/*
 reporter/simple
 reporter/secret
 reporter/data
 reporter/dgen
 webpack-output.json
+docker-compose.yml
 
 # Settings and Secrets
-settings.json
+config/*
+radarhub/settings.json
 .env

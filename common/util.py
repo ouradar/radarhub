@@ -2,13 +2,19 @@ import os
 import re
 import hashlib
 
-def get_redis_host_port(settings: object) -> tuple:
+
+def get_redis_host_port(settings) -> tuple:
     """
     Get the Redis host and port from Django settings.
     :param settings: Django settings object.
     :return: Tuple of (host, port).
     """
-    source = settings.CHANNEL_LAYERS["default"]["CONFIG"]["hosts"][0]
+    if hasattr(settings, "CHANNEL_LAYERS") and isinstance(settings.CHANNEL_LAYERS, dict):
+        hosts = settings.CHANNEL_LAYERS.get("default", {}).get("CONFIG", {}).get("hosts", [])
+        if hosts:
+            source = hosts[0]
+        else:
+            raise ValueError("No Redis host found in CHANNEL_LAYERS configuration.")
     if isinstance(source, tuple) or isinstance(source, list):
         host, port = source[0], source[1]
         port = int(port)
@@ -32,8 +38,9 @@ def load_env_var(var_name: str, default: str) -> str:
     Default values for sensitive variables will likely result in a crash in production.
     """
     var_file_name = f"{var_name}_FILE"
-    if os.getenv(var_file_name, "") != "":
-        with open(os.getenv(var_file_name), "r") as var_file:
+    env_var = os.getenv(var_file_name, "")
+    if env_var != "":
+        with open(env_var, "r") as var_file:
             return var_file.read().rstrip()
     return os.getenv(var_name, default)
 

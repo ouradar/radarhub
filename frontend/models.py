@@ -160,7 +160,9 @@ class Day(models.Model):
     orange = models.PositiveIntegerField(default=0)
     red = models.PositiveIntegerField(default=0)
     hourly_count = models.CharField(
-        default="0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0", max_length=120, validators=[int_list_validator]
+        default="0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0",
+        max_length=120,
+        validators=[int_list_validator(allow_negative=False)],
     )
 
     class Meta:
@@ -225,12 +227,12 @@ class Day(models.Model):
     @property
     def first_hour(self):
         hours = [k for k, e in enumerate(self.hourly_count.split(",")) if e != "0"]
-        return min(hours) if len(hours) else None
+        return min(hours) if len(hours) else 23
 
     @property
     def last_hour(self):
         hours = [k for k, e in enumerate(self.hourly_count.split(",")) if e != "0"]
-        return max(hours) if len(hours) else None
+        return max(hours) if len(hours) else 0
 
     @property
     def day_range(self):
@@ -272,8 +274,10 @@ class Day(models.Model):
     def summarize(self):
         myname = colorize("Day.compute()", "green")
         logger.debug(f"{myname}")
-
-        day_datetime = datetime.datetime(self.date.year, self.date.month, self.date.day, tzinfo=datetime.timezone.utc)
+        if not isinstance(self.date, datetime.date):
+            logger.warning(f"{myname} No date for {self}. Skipping ...")
+            return
+        day_datetime = datetime.datetime(self.date.year, self.date.month, self.date.day, tzinfo=tzinfo)
         hourly_count = [int(h) for h in self.hourly_count.split(",")]
         stride = datetime.timedelta(minutes=20)
         hour = datetime.timedelta(hours=1)
@@ -304,14 +308,26 @@ class Day(models.Model):
                     select = j * len(sweeps) // len(scans)
                     sweep = sweeps[select] if select < len(sweeps) else sweeps.first()
                     logger.debug(f"DEBUG: {sweep}")
+                    if sweep is None or sweep.data is None:
+                        logger.error(f"{myname} Unable to load data for {sweep} @ select = {select}. Skipping ...")
+                        continue
                     sweep.load(finite=True, symbols=["Z"])
+                    if not sweep.data or not isinstance(sweep.data, dict):
+                        logger.error(f"{myname} Invalid data format for {sweep}. Skipping ...")
+                        continue
+                    if "products" not in sweep.data or "Z" not in sweep.data["products"]:
+                        logger.error(f"{myname} No Z product for {sweep}. Skipping ...")
+                        continue
                     z = sweep.z
+                    if z is None or not isinstance(z, np.ndarray):
+                        logger.error(f"{myname} Invalid Z product for {sweep}. Skipping ...")
+                        continue
                     # Zero out the first few kilometers
                     if sweep.kind == Sweep.Kind.WDS:
                         ng = int(5000.0 / sweep.data["gatewidth"])
                     else:
                         ng = 24
-                    sweep.z[:, :ng] = -100.0
+                    z[:, :ng] = -100.0
                     b += np.sum(z >= 5.0)
                     g += np.sum(z >= 20.0)
                     o += np.sum(z >= 35.0)
@@ -350,8 +366,8 @@ class Visitor(models.Model):
 
     ip = models.GenericIPAddressField()
     count = models.PositiveIntegerField(default=0)
-    payload = models.PositiveIntegerField(default=0)
-    bandwidth = models.PositiveIntegerField(default=0)
+    payload = models.PositiveBigIntegerField(default=0)
+    bandwidth = models.PositiveBigIntegerField(default=0)
     user_agent = models.CharField(max_length=256, default="")
     last_visited = models.DateTimeField()
 
@@ -437,7 +453,7 @@ class Sweep(models.Model):
     path = models.CharField(max_length=256)
     symbols = models.CharField(max_length=256, blank=True)
     tarinfo = models.JSONField(blank=True, default=dict)
-    data = None
+    data = {}
 
     class Meta:
         indexes = [models.Index(fields=["time"]), models.Index(fields=["name"])]
@@ -453,9 +469,12 @@ class Sweep(models.Model):
         return self.__repr__()
 
     def _get_product(self, symbol):
-        if self.data is None:
+        if not self.data:
             self.load(suppress=True)
-        return self.data["products"].get(symbol, None)
+        if not self.data or not isinstance(self.data, dict):
+            logger.warning(f"Sweep: Unable to load data")
+            return None
+        return self.data.get("products", {}).get(symbol, None)
 
     @property
     def z(self):
@@ -499,12 +518,18 @@ class Sweep(models.Model):
                 return None
         else:
             self.data = datashop.get(self.path, tarinfo=self.tarinfo)
+            if not self.data:
+                logger.warning(f"{myname} Unable to read {self.path} from datashop")
+                return None
+        if not isinstance(self.data, dict):
+            logger.warning(f"{myname} Unable to read {self.path} as a dictionary")
+            return None
         if suppress:
-            return
+            return None
         if "products" not in self.data:
             logger.warning(f"{myname} {self} has no products (check storage)")
             return None
-        products = self.data["products"]
+        products = self.data["products"] if isinstance(self.data, dict) else {}
         output = {k: v for k, v in self.data.items() if k != "products"}
         if finite:
             output["products"] = {k: np.nan_to_num(v) for k, v in products.items() if k in symbols}
@@ -515,6 +540,12 @@ class Sweep(models.Model):
     def summary(self, markdown=False):
         if self.data is None:
             self.load()
+        if not isinstance(self.data, dict):
+            logger.warning(f"Sweep.summary() Unable to load data")
+            return
+        if not isinstance(self.z, np.ndarray):
+            logger.warning(f"Sweep.summary() No Z product")
+            return
         shape = self.z.shape
         # Data size for the frontend
         size = 56 + 2 * shape[0] * 4 + shape[0] * shape[1]
@@ -559,9 +590,12 @@ class Sweep(models.Model):
             return None
         # logger.debug(f"{myname} query length = {query.count()}")
         sweep = query.first()
+        if not isinstance(sweep, Sweep):
+            logger.warning(f"{myname} {source} is not a Sweep object")
+            return None
         data = sweep.load(symbols=symbols, finite=finite, verbose=verbose)
         if data is None:
-            logger.debug(f"{myname} {sweep} is invalid")
+            logger.warning(f"{myname} {sweep} is invalid")
             return None
         if u8:
             data["u8"] = {}
@@ -584,9 +618,12 @@ class Sweep(models.Model):
             parts = parts.groupdict()
             day = Day.objects.filter(name=parts["name"])
         if not day.exists():
-            logger.warning(f"Sweep.location() {source} not found. Using default ...")
+            logger.info(f"{myname} {source} not found. Using default ...")
             return {**origin, "last": "20090103"}
         day = day.latest("date")
+        if not isinstance(day.date, datetime.date):
+            logger.warning(f"{myname} Invalid date for {day}. Using default ...")
+            return {**origin, "last": "20090103"}
         ymd = day.date.strftime(r"%Y%m%d")
         hour = day.last_hour
         if hour is None:
@@ -598,14 +635,20 @@ class Sweep(models.Model):
         name = day.name
         query = Sweep.objects.filter(time__range=[ss, ee], name=name)
         if not query:
-            message = colorize(f"{name} not found", "red")
-            logger.warning(f"{myname} {message}. Using default ...")
+            logger.info(f"{myname} {name} not found. Using default ...")
             return {**origin, "last": ymd}
         sweep = query.first()
+        if not isinstance(sweep, Sweep):
+            message = colorize(f"{name} is not a Sweep object", "red")
+            logger.warning(f"{myname} {message}. Using default ...")
+            return {**origin, "last": ymd}
         try:
             data = sweep.load()
         except:
             logger.warning(f"{myname} Failed to load data for {name}. Using default ...")
+            return {**origin, "last": ymd}
+        if data is None:
+            logger.warning(f"{myname} No data for {name}. Using default ...")
             return {**origin, "last": ymd}
         if hasattr(data["latitude"], "mask") and (data["latitude"].mask or data["longitude"].mask):
             date = datetime.datetime.fromtimestamp(data["time"]).strftime(r"%Y%m%d-%H%M%S")

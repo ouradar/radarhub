@@ -1,0 +1,28 @@
+[project]
+name = "RadarHub"
+authors = [{name = "Boonleng Cheong", email = "boonleng@ou.edu"}]
+description = "RadarHub is a Python package for working with radar data, providing tools for data processing, analysis, and visualization."
+readme = "README.md"
+requires-python = ">=3.10"
+keywords = ["radar", "data", "weather"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Education",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Software Development :: Libraries",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+dynamic = ["version", "dependencies"]
+
+[project.urls]
+Repository = "https://github.com/ouradar/radarhub"
+
+[tool.setuptools.dynamic]
+dependencies = {file = "requirements.txt"}

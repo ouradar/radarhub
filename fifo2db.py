@@ -121,9 +121,19 @@ def catchup(root="/mnt/data"):
         c = basename.split("-")
         d = c[1]
         filedate = datetime.datetime.strptime(d, r"%Y%m%d").date()
-        day = Day.objects.filter(name=prefix).latest("date")
-        hour = day.last_hour
+        days = Day.objects.filter(name=prefix)
+        if not days:
+            logger.info(f"Error. No day found for {prefix}.")
+            return
+        day = days.latest("date")
+        if not day:
+            logger.info(f"Error. Couldn't get the latest {prefix}.")
+            return
+        if not isinstance(day.date, datetime.date):
+            logger.info(f"Error. day.date is not a date object.")
+            return
         date = day.date
+        hour = day.last_hour
         stride = datetime.timedelta(days=1)
         while date <= filedate:
             dayTree = date.strftime(r"%Y/%Y%m%d")
@@ -153,14 +163,14 @@ def process(source):
     basename = os.path.basename(file)
     parts = radar.re_3parts.search(basename)
     if parts is None:
-        logger.info(f"{file} {ignore}")
+        logger.debug(f"{file} {ignore}")
         return
     parts = parts.groupdict()
     name = parts["name"]
     scan = parts["scan"]
     item = next((x for x in radars.values() if x["prefix"] == name), None)
     if item is None:
-        logger.warning(f"{colorize(source, 43)} {ignore}")
+        logger.info(f"{colorize(source, 43)} {ignore}")
         return
     time = datetime.datetime.strptime(parts["time"], r"%Y%m%d-%H%M%S").replace(tzinfo=tzinfo)
     sweep = Sweep.objects.filter(time=time, name=name, scan=scan)
@@ -168,16 +178,19 @@ def process(source):
         logger.info(f"Sweep {name}-{time} exists.")
         return
     if datashop:
-        data, tarinfo = datashop.get(file, want_tarinfo=True)
+        out = datashop.get(file, want_tarinfo=True)
     else:
-        data, tarinfo = radar.read(file, want_tarinfo=True)
-    if data is None:
+        out = radar.read(file, want_tarinfo=True)
+    if not isinstance(out, tuple) or len(out) != 2:
+        logger.error(f"Failed reading file {file}")
+        return
+    data, tarinfo = out
+    if data is None or not isinstance(data, dict) or "kind" not in data or "products" not in data:
         logger.error(f"Failed opening file {file}")
         return
     if tarinfo is None:
         tarinfo = {}
     kind = data["kind"]
-    # symbols = list(data["products"].keys())
     symbols = " ".join(list(data["products"].keys()))
     sweep = Sweep(time=time, name=name, kind=kind, scan=scan, symbols=symbols, path=file, tarinfo=tarinfo)
     sweep.save()
@@ -215,7 +228,7 @@ def listen(host="10.197.14.59", port: int = 9000):
                 tm.sleep(1.0)
                 k -= 1
             continue
-        sock.setblocking(0)
+        sock.setblocking(False)
         logger.info(f"fifoshare connection {host} established")
 
         localMemory = b""
@@ -405,6 +418,9 @@ def main():
         elif args.test == 2:
             logger.info("Test 2: Catching an exception")
             d = Day(date="2022-02-14")
+            if d is None or not isinstance(d, Day) or not isinstance(d.date, datetime.date):
+                logger.info("Day not found")
+                return
             s = d.date.strftime(r"%Y%m%d")
             print(f"Unable to generate {s}")
             return

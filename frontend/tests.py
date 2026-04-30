@@ -1,4 +1,3 @@
-import json
 import radar
 import pprint
 import logging
@@ -10,7 +9,7 @@ from .models import Sweep, Day
 from common import colorize, colored_variables
 from common import log_format
 
-from . import archives, views
+from . import archives
 
 logger = logging.getLogger("frontend")
 pp = pprint.PrettyPrinter(indent=1, depth=3, width=120, sort_dicts=False)
@@ -20,19 +19,26 @@ radar.set_logger(logger)
 
 # Create your tests here.
 class FrontendTestCase(TestCase):
-    databases = list(settings.DATABASES.keys())
-
     def setUp(self):
         Sweep.objects.create(time="2021-01-01 01:23:45Z", name="PX", scan="E4.0")
         file = "/mnt/data/PX1000/2024/20241225/_original/PX-20241225-235939-E4.0.txz"
-        data, tarinfo = radar.read(file, want_tarinfo=True)
+        out = radar.read(file, want_tarinfo=True)
+        if out is None:
+            raise Exception(f"Failed to read {file}")
+        if isinstance(out, tuple):
+            data, tarinfo = out
+        else:
+            data = out
+            tarinfo = None
+        if not isinstance(data, dict):
+            raise Exception(f"Expected a dict, got {type(data)}")
         Sweep.objects.create(
             time="2024-12-25 23:59:39Z",
             name="PX",
             scan="E4.0",
             kind=Sweep.Kind.CF1,
             path=file,
-            symbols=" ".join(list(data["products"].keys())),
+            symbols=" ".join(list(data.get("products", {}).keys())),
             tarinfo=tarinfo,
         )
         hourly_count = ",".join(["0"] * 23) + ",1"

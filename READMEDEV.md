@@ -160,10 +160,11 @@ Once in the `psql` terminal, some of these could be useful:
 SELECT column_name, data_type, character_maximum_length FROM information_schema.columns WHERE table_name = 'frontend_sweep';
 SELECT column_name, data_type, character_maximum_length FROM information_schema.columns WHERE table_name = 'frontend_day';
 SELECT grantee, table_name, privilege_type FROM information_schema.table_privileges WHERE table_schema = 'public';
+GRANT SELECT ON frontend_visitor TO guest;
 
 ```
 
-### Migrate PostgreSQL to Another Machine:
+### Migrate PostgreSQL to Another Machine (Manually):
 
 On the source machine, edit `/etc/postgresql/12/main/pg_hba.conf` by adding the following line:
 
@@ -238,7 +239,7 @@ WantedBy=multi-user.target
 For running [redis] using [Docker]:
 
 ```shell
-docker run -p 6379:6379 -d redis:6
+docker run -p 6379:6379 -d redis
 ```
 
 ## Develop RadarHub

@@ -5,10 +5,9 @@ import logging
 
 from django.apps import AppConfig
 from django.conf import settings
-from django.core.exceptions import ImproperlyConfigured
 
-from common import colorize, colored_variables
 from common import log_format
+from common import colorize, colored_variables
 from common.dailylog import MultiLineFormatter
 
 logger = logging.getLogger("frontend")

@@ -11,8 +11,8 @@ urlpatterns = [
     path("accounts/", include("allauth.urls")),
 ]
 
-if settings.DEBUG:
-    print("urlpatterns = ", urlpatterns)
+# if settings.DEBUG:
+#     print("urlpatterns = ", urlpatterns)
 
 # if settings.DEBUG:
 urlpatterns += [path("admin/", admin.site.urls)]
