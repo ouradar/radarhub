@@ -10,7 +10,7 @@ import multiprocessing
 import numpy as np
 
 from django.conf import settings
-from django.http import HttpResponse, Http404, HttpResponseForbidden
+from django.http import HttpRequest, HttpResponse, Http404, HttpResponseForbidden
 from django.views.decorators.cache import never_cache
 
 from .models import Day, Sweep
@@ -42,7 +42,7 @@ forbidden_request = HttpResponseForbidden("Forbidden. Mistaken? Tell my father.\
 # region Helpers
 
 
-def binary(request, name):
+def binary(request: HttpRequest, name: str):
     ip = get_client_ip(request)
     dirty = is_dirty_request(request)
     myname = colorize("binary()", "green")
@@ -52,7 +52,7 @@ def binary(request, name):
     return response
 
 
-def header(_, name):
+def header(_, name: str):
     myname = colorize("header()", "green")
     logger.debug(f"{myname}   {colored_variables(name)}")
     data = {"elev": 0.5, "count": 2000}
@@ -61,19 +61,18 @@ def header(_, name):
     return response
 
 
-def is_dirty_request(request):
+def is_dirty_request(request: HttpRequest | str):
     if isinstance(request, str) and request == "django-test":
         return False
-    headers = dict(request.headers)
-    headers.pop("Cookie", None)
-    if "Accept-Encoding" not in headers or "gzip" not in headers["Accept-Encoding"]:
-        return True
-    # if 'Referer' not in request.headers and 'Connection' not in request.headers:
-    #     return True
+    elif isinstance(request, HttpRequest):
+        headers = dict(request.headers)
+        headers.pop("Cookie", None)
+        if "Accept-Encoding" not in headers or "gzip" not in headers["Accept-Encoding"]:
+            return True
     return False
 
 
-def stat(request, mode="alive"):
+def stat(request: HttpRequest, mode: str = "alive"):
     if is_dirty_request(request):
         return forbidden_request
     if mode == "alive":
@@ -94,7 +93,7 @@ def stat(request, mode="alive"):
 """
 
 
-def _month(prefix, day):
+def _month(prefix: str, day: str):
     y = int(day[0:4])
     m = int(day[4:6])
     entries = Day.objects.filter(date__year=y, date__month=m, name=prefix)
@@ -109,7 +108,7 @@ def _month(prefix, day):
     return array
 
 
-def month(request, pathway, day):
+def month(request: HttpRequest | str, pathway: str, day: str):
     if settings.VERBOSE > 1:
         myname = colorize("archive.month()", "green")
         logger.debug(f"{myname}   {colored_variables(pathway, day)}")
@@ -139,7 +138,7 @@ def month(request, pathway, day):
 """
 
 
-def _count(prefix, day):
+def _count(prefix: str, day: str):
     date = time.strftime(r"%Y-%m-%d", time.strptime(day[:8], r"%Y%m%d"))
     d = Day.objects.filter(date=date, name=prefix)
     if d:
@@ -148,7 +147,7 @@ def _count(prefix, day):
     return [0] * 24
 
 
-def count(request, pathway, day):
+def count(request: HttpRequest | str, pathway: str, day: str):
     if settings.VERBOSE > 1:
         myname = colorize("archive.count()", "green")
         logger.debug(f"{myname}   {colored_variables(pathway, day)}")
@@ -163,7 +162,7 @@ def count(request, pathway, day):
     return HttpResponse(payload, content_type="application/json")
 
 
-def _hour_offset_has_data(prefix, day_hour, hour_offset):
+def _hour_offset_has_data(prefix: str, day_hour: str, hour_offset: int):
     c = day_hour.split("-")
     if len(c) == 1:
         c.append("0000")
@@ -174,10 +173,21 @@ def _hour_offset_has_data(prefix, day_hour, hour_offset):
     s = time.localtime(time.mktime(t) + hour_offset * 3600)
     date = time.strftime(r"%Y-%m-%d", s)
     days = Day.objects.filter(date=date, name=prefix)
-    if days:
-        hour = s.tm_hour
-        return days.first().hourly_count.split(",")[hour] != "0"
-    return False
+    if not days:
+        return False
+    hour = s.tm_hour
+    day = days.first()
+    if not isinstance(day, Day):
+        logger.warning(f"_hour_offset_has_data: {day} is not a Day object")
+        return False
+    if not isinstance(day.hourly_count, str):
+        logger.warning(f"_hour_offset_has_data: {day}.hourly_count is not a string")
+        return False
+    hourly_count = day.hourly_count.split(",")
+    if hour >= len(hourly_count):
+        logger.warning(f"_hour_offset_has_data: hour {hour} is out of range for hourly_count")
+        return False
+    return hourly_count[hour] != "0"
 
 
 # region Table
@@ -187,7 +197,7 @@ def _hour_offset_has_data(prefix, day_hour, hour_offset):
 """
 
 
-def _table(name, day_hour, offset=[0, 3599], pretty=True):
+def _table(name: str, day_hour: str, offset: list = [0, 3599], pretty: bool = True):
     c = day_hour.split("-")
     if len(c) == 1:
         c.append("0000")
@@ -230,7 +240,7 @@ def _table_block(prefix, day_hour):
 """
 
 
-def table(request, pathway, day_hour):
+def table(request: HttpRequest | str, pathway: str, day_hour: str):
     myname = colorize("archive.table()", "green")
     if settings.VERBOSE > 1:
         logger.debug(f"{myname}   {colored_variables(pathway, day_hour)}")
@@ -285,7 +295,7 @@ def table(request, pathway, day_hour):
 """
 
 
-def load_display_data_by_source_string(source_string):
+def load_display_data_by_source_string(source_string: str):
     if settings.SIMULATE:
         sweep = Sweep.dummy_data(source_string, u8=True)
     else:
@@ -348,7 +358,7 @@ def load_display_data_by_source_string(source_string):
 """
 
 
-def load(request, pathway, locator):
+def load(request: HttpRequest | str, pathway: str, locator: str):
     if settings.VERBOSE > 1:
         myname = colorize("archive.load()", "green")
         logger.debug(f"{myname}   {colored_variables(pathway, locator)}")
@@ -376,8 +386,8 @@ def load(request, pathway, locator):
 """
 
 
-def latest(name):
-    if name is None:
+def latest(name: str):
+    if not name:
         return None, None
     myname = colorize("archive.latest()", "green")
     query = Day.objects.filter(name=name)
@@ -385,12 +395,18 @@ def latest(name):
         logger.debug(f"{myname} No Day entry for {colored_variables(name)}")
         return None, None
     day = query.latest("date")
+    if not isinstance(day, Day):
+        logger.warning(f"{myname} {name} is not a Day object")
+        return None, None
+    if not isinstance(day.date, datetime.date):
+        logger.warning(f"{myname} {name}.date is not a datetime.date object")
+        return None, None
     ymd = day.date.strftime(r"%Y%m%d")
     if settings.VERBOSE:
         logger.debug(f"{myname}   {colored_variables(name, ymd)}")
     hour = day.last_hour
     if hour is None:
-        logger.debug(f"{myname}   {day} has empty hourly_count")
+        logger.warning(f"{myname}   {day} has empty hourly_count")
         return None, None
     return ymd, hour
 
@@ -402,7 +418,7 @@ def latest(name):
 """
 
 
-def location(pathway):
+def location(pathway: str):
     global origins
     myname = colorize("archive.location()", "green")
     prefix = settings.RADARS.get(pathway, {}).get("prefix", None)
@@ -419,7 +435,7 @@ def location(pathway):
 """
 
 
-def _latest_scan(prefix, scan="E4.0"):
+def _latest_scan(prefix: str, scan: str = "E4.0"):
     day = Day.objects.filter(name=prefix).latest("date")
     last = day.latest_datetime_range
     sweeps = Sweep.objects.filter(time__range=last, name=prefix, scan=scan)
@@ -433,7 +449,7 @@ def _latest_scan(prefix, scan="E4.0"):
         return ""
 
 
-def _years(prefix):
+def _years(prefix: str):
     if prefix == "PX":
         return [int(x > 12) for x in range(23)]
     if prefix == "RAXPOL":
@@ -451,7 +467,7 @@ def _years(prefix):
 
 
 @never_cache
-def catchup(request, pathway, scan="E4.0", symbol="Z"):
+def catchup(request: HttpRequest | str, pathway: str, scan: str = "E4.0", symbol: str = "Z"):
     if settings.VERBOSE > 1:
         myname = colorize("archive.catchup()", "green")
         logger.debug(f"{myname}   {colored_variables(pathway, scan, symbol)}")

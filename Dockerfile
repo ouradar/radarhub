@@ -13,7 +13,8 @@
 ###############
 # BASE IMAGE  #
 ###############
-FROM python:3.12-bookworm AS radarhub_base
+# FROM python:3.12-bookworm AS radarhub_base
+FROM python:3.12-slim-bookworm AS radarhub_base
 
 # Prevents Python from writing pyc files to disk
 ENV PYTHONDONTWRITEBYTECODE=1
@@ -23,9 +24,6 @@ ENV PYTHONUNBUFFERED=1
 # The canonical application directory in Docker containers
 RUN mkdir /app
 WORKDIR /app
-
-# Install required system packages
-RUN apt -y update && apt install -y nodejs npm libldap2-dev libsasl2-dev libssl-dev
 
 # Setup python environment and install modules
 COPY ./requirements.txt /app/requirements.txt
@@ -38,21 +36,26 @@ RUN pip install -U pip && \
 # Copy the remainder of the application into the container.
 COPY . .
 
-# Build the webpack
-RUN cd frontend && \
-    npm install && \
-    npm run build
-
-# Collect the static files for the frontend to use in the "radarhub_radarhub" stage.
-RUN python manage.py collectstatic --noinput || true
-
 # An ENTRYPOINT directive should be defined by each image which extends this one.
 
 
 ###################
-# RADARHUB IMAGE  #
+# FRONTEND IMAGE  #
 ###################
 FROM radarhub_base AS radarhub_frontend
+
+# Install required system packages
+RUN apt update && \
+    apt install -y nodejs npm wget libldap2-dev libsasl2-dev libssl-dev && \
+    rm -rf /var/lib/apt/lists/*
+
+# Build the webpack
+WORKDIR /app/frontend
+RUN npm install && npm run build
+
+# Collect the static files for the frontend to use in the "radarhub_web" stage.
+WORKDIR /app
+RUN python manage.py collectstatic --noinput || true
 
 # Script to migrate database and launch radarhub frontend
 ENTRYPOINT [ "/app/docker/entrypoint.frontend.sh" ]
@@ -77,13 +80,15 @@ ENTRYPOINT [ "/app/docker/entrypoint.fifo2db.sh" ]
 ###################
 # DATASHOP IMAGE  #
 ###################
-FROM python:3.12-bookworm AS radarhub_datashop
+FROM python:3.12-slim-bookworm AS radarhub_datashop
 
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
-RUN mkdir /app
-WORKDIR /app
+# Install required system packages
+RUN apt update && \
+    apt install -y wget netcat-openbsd && \
+    rm -rf /var/lib/apt/lists/*
 
 # Only the "radar-data" module is needed in this image.
 RUN pip install -U pip && \
@@ -100,7 +105,7 @@ ENTRYPOINT [ "/app/docker/entrypoint.datashop.sh" ]
 # RADARHUB WEB IMAGE  #
 #######################
 # The web service switches from using the radarhub_base image to an Nginx base image.
-FROM nginx:bookworm AS radarhub_web
+FROM nginx:alpine AS radarhub_web
 
 WORKDIR /var/www/html/static
 
@@ -111,9 +116,9 @@ RUN tar -xzf maps.tgz
 # Remove the default configuration
 RUN rm /etc/nginx/conf.d/default.conf
 
-# Copy over the static files from the radarhub base image.
+# Copy over the static files from the radarhub frontend image.
 # "python manage.py collectstatic" ran there.
-COPY --from=radarhub_base /var/www/html/static/ /var/www/html/static/
+COPY --from=radarhub_frontend /var/www/html/static/ /var/www/html/static/
 
 # We don't override the ENTRYPOINT directive for the Nginx image.
 # Allows Nginx to start normally.

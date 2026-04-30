@@ -5,13 +5,16 @@ DANGLING:= $(shell $(CC) images -f dangling=true -q)
 CFLAGS = -t radarhub
 
 all:
-	$(CC) compose up -d
+	$(CC) compose up -d --no-build --pull=never
 
 up:
-	$(CC) compose up
+	$(CC) compose up -d
 
 down:
 	$(CC) compose down
+
+build:
+	$(CC) compose build
 
 clean:
 	$(CC) container prune -f

@@ -21,15 +21,15 @@ import logging
 import argparse
 import textwrap
 import datetime
-import logparse
 import time as tm
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "radarhub.settings")
 django.setup()
 
+from blib import logparse
 from django.conf import settings
-from common import colorize, truncate_array, colored_variables
 from common import log_format, log_indent
+from common import colorize, truncate_array, colored_variables
 from frontend.models import Sweep, Day, Visitor
 from setproctitle import setproctitle
 
@@ -217,6 +217,9 @@ def xz_folder(folder, **kwargs):
     d = check_day(folder)
     if d:
         d = d[0]
+        if not isinstance(d, Day):
+            logger.error(f"Error. Unable to determine Day entry for {folder}")
+            return
 
     if quick_insert and d:
         show = colorize(" WARNING ", "warning")
@@ -275,16 +278,19 @@ def xz_folder(folder, **kwargs):
         name = parts["name"]
         scan = parts["scan"]
     else:
-        logger.error(f"Error. Unable to determine name from basename {basename}")
+        logger.error(f"{myname} Error. Unable to determine name from basename {basename}")
         return
     first = radar.read(archives[0], verbose=verbose)
+    if not isinstance(first, dict):
+        logger.error(f"{myname} Error. Unable to read {archives[0]}")
+        return
     kind = first["kind"]
     if kind == Sweep.Kind.UNK:
-        logger.error(f"Kind {kind}. Unable to continue.")
+        logger.error(f"{myname} Error. Kind {kind}. Unable to continue.")
         return
     else:
         kindString = colorize(Sweep.Kind(kind).name, "yellow")
-        logger.info(f"Kind is {kind} ({kindString})")
+        logger.info(f"{myname} Kind is {kind} ({kindString})")
     symbols = " ".join(list(first["products"].keys()))
 
     def process_archives(id, run, queue, out):
@@ -304,7 +310,7 @@ def xz_folder(folder, **kwargs):
                     tarinfo = radar.read_tarinfo(archive)
                     out.put({"file": basename, "info": (time, scan, archive, tarinfo)})
                 else:
-                    logger.error(f"Error. Unable to parse {archive}")
+                    logger.error(f"{myname} Error. Unable to parse {archive}")
                 os.remove(ramfile)
             except:
                 tm.sleep(0.1)
@@ -374,7 +380,7 @@ def xz_folder(folder, **kwargs):
                 keys.append(basename)
                 output[basename] = (time, scan, path, tarinfo)
             else:
-                logger.error(f"Error. Unable to parse {path}")
+                logger.error(f"{myname} Error. Unable to parse {path}")
 
     if verbose > 2:
         pprint.pp(output)
@@ -390,7 +396,9 @@ def xz_folder(folder, **kwargs):
         keys = sorted(keys)
         entries = Sweep.objects.filter(time__range=time_range, name=name)
         if len(entries) == 0:
-            logger.debug(f"No Swwep entries for {name}/{scan} {time_range}. Overriding quick_insert = True ...")
+            logger.debug(
+                f"{myname} No Sweep entries for {name}/{scan} {time_range}. Overriding quick_insert = True ..."
+            )
             quick_insert = True
 
         if quick_insert:
@@ -424,6 +432,9 @@ def xz_folder(folder, **kwargs):
                 n = entries.filter(time=time, scan=scan)
                 if n:
                     x = n.first()
+                    if not isinstance(x, Sweep):
+                        logger.error(f"{myname} Error. Unable to determine Sweep entry for {name} {time} {scan}")
+                        continue
                     if x.scan != scan or x.path != path or x.symbols != symbols or x.tarinfo != tarinfo:
                         mode = "U"
                         x.kind = kind
@@ -453,7 +464,8 @@ def xz_folder(folder, **kwargs):
             )
 
         # Make a Day entry
-        day_str = parts["time"][:8]
+        # day_str = parts["time"][:8]
+        day_str = time.strftime(r"%Y%m%d")
         build_day(f"{name}-{day_str}", bgor=True)
 
     e = tm.time() - e
@@ -478,18 +490,18 @@ def build_day(source, bgor=False, verbose=0):
     date = params["date"]
 
     if name is None:
-        logger.error(f"Error. Unble to determine name from {source}")
+        logger.error(f"{myname} Error. Unable to determine name from {source}")
         return None
 
     if date is None:
-        logger.error(f"Error. build_day() needs an exact date.")
+        logger.error(f"{myname} Error. Needs an exact date.")
         return None
 
     date_range = params["date_range"]
     if date_range:
         sweeps = Sweep.objects.filter(time__range=date_range, name=name)
         if sweeps.count() == 0:
-            logger.error(f"Error. No Sweep entries for {date_range} / {name}")
+            logger.error(f"{myname} Error. No Sweep entries for {date_range} / {name}")
             return None
 
     day_string = date.strftime(r"%Y-%m-%d")
@@ -503,6 +515,9 @@ def build_day(source, bgor=False, verbose=0):
         day = day.first()
     else:
         day = Day(date=date, name=name)
+    if not isinstance(day, Day):
+        logger.error(f"{myname} Error. Expected a Day entry for {source} here")
+        return None
 
     total = 0
     counts = [0] * 24
@@ -621,12 +636,9 @@ def check_source(source, progress=True, remove=False):
         if removed:
             logger.info(f"Removed {removed} entries")
             if not Sweep.objects.filter(time__range=params["date_range"], name=name).exists():
-                day_str = params["date"]
                 logger.info(f"No more entries for {name}. Deleting Day entry ...")
                 day = Day.objects.filter(date=params["date"], name=name)
-                if day:
-                    day = day.first()
-                    day.delete()
+                day.delete()
             else:
                 build_day(source, bgor=True)
 
@@ -733,12 +745,18 @@ def show_sweep_summary(source, markdown=False):
     else:
         logger.info(f"Retrieving last entry with name = {name} ...")
         d = Day.objects.filter(name=name).last()
+        if not d:
+            logger.info(f"{myname} No Day entry found for {name}")
+            return
+        if not isinstance(d, Day) or not isinstance(d.date, datetime.date):
+            logger.info(f"{myname} Invalid Day entry for {name}")
+            return
         o = Sweep.objects.filter(time__range=d.latest_datetime_range, name=name).last()
     if o:
         logger.debug(o.__repr__())
         o.summary(markdown=markdown)
     else:
-        logger.info(f"No entry found for {source}")
+        logger.info(f"{myname} No entry found for {source}")
 
 
 def show_visitor_log(markdown=False, show_city=False, recent=0):
@@ -751,14 +769,14 @@ def show_visitor_log(markdown=False, show_city=False, recent=0):
     | 174.109.29.230  |    1,413,313,725 |      281,190,422 |    14,658 |  Windows 10 / Chrome | 2022/07/22 | North Carolina, United States  |
     """
     print(
-        "| IP Address      |      Payload (B) |    Bandwidth (B) |     Count |         OS / Browser | Last Visit | Location                       |"
+        "| IP Address      |      Payload (B) |    Bandwidth (B) |     Count |              OS / Browser | Last Visit | Location                         |"
     )
     print(
-        "| --------------- | ---------------- | ---------------- | --------- | -------------------- | ---------- | ------------------------------ |"
+        "| --------------- | ---------------- | ---------------- | --------- | ------------------------- | ---------- | -------------------------------- |"
     )
 
     def show_visitor(visitor, markdown):
-        agent = logparse.get_user_agent_string(visitor.user_agent, width=20)
+        agent = logparse.get_user_agent_string(visitor.user_agent, width=25)
         date_string = visitor.last_visited_date_string()
         origin = logparse.get_ip_location(visitor.ip, show_city=show_city)
         if markdown:
@@ -767,7 +785,7 @@ def show_visitor_log(markdown=False, show_city=False, recent=0):
             )
         else:
             print(
-                f"| {visitor.ip:15} | {visitor.payload:16,} | {visitor.bandwidth:16,} | {visitor.count:9,} | {agent:>20} | {date_string} | {origin:30} |"
+                f"| {visitor.ip:15} | {visitor.payload:16,} | {visitor.bandwidth:16,} | {visitor.count:9,} | {agent:>25} | {date_string} | {origin:32} |"
             )
 
     visitors = Visitor.objects.order_by("-last_visited")
@@ -780,7 +798,7 @@ def show_visitor_log(markdown=False, show_city=False, recent=0):
         show_visitor(visitor, markdown=markdown)
 
 
-def update_visitors(verbose=0):
+def update_visitors(verbose=0, file="/var/log/nginx/access.log"):
     """
     Update Visitor table
     """
@@ -790,7 +808,6 @@ def update_visitors(verbose=0):
     visitors = {}
     uu = re.compile(r"(/data/load|/data/list)")
 
-    file = "/var/log/nginx/access.log"
     lines = logparse.readlines(file)
     if lines is None:
         print("ERROR. Unable to continue.")
@@ -808,12 +825,18 @@ def update_visitors(verbose=0):
 
     if Visitor.objects.count():
         last = Visitor.objects.latest("last_visited")
+        if not isinstance(last, Visitor):
+            logger.error(f"{myname} Error. Unable to determine last Visitor entry.")
+            return
 
         parser.decode(lines[-1])
+        if parser.datetime is None:
+            logger.error(f"{myname} Error. Unable to determine datetime of the last log entry.")
+            return
         if last.last_visited >= parser.datetime:
             o = parser.datetime.strftime(r"%m/%d %H:%M:%S")
             t = last.last_visited.strftime(r"%m/%d %H:%M:%S")
-            logger.info(f"Seen it all: last_visited {t} >= last log entry {o}.")
+            logger.info(f"{myname} Seen it all: last_visited {t} >= last log entry {o}.")
             return
 
         parser.decode(lines[0])
@@ -840,6 +863,9 @@ def update_visitors(verbose=0):
         parser.decode(line)
         if parser.status == 0 or parser.status > 300:
             continue
+        if parser.ip is None or parser.url is None or parser.datetime is None:
+            logger.error(f"{myname} Error. Incomplete log entry {line}")
+            continue
         if uu.search(parser.url) is None:
             continue
 
@@ -847,6 +873,9 @@ def update_visitors(verbose=0):
             db_visitors = Visitor.objects.filter(ip=parser.ip)
             if db_visitors:
                 visitor = db_visitors.first()
+                if visitor is None or parser.datetime is None:
+                    logger.error(f"{myname} Error. Incomplete visitor entry for IP {parser.ip}")
+                    continue
                 if visitor.last_visited >= parser.datetime:
                     continue
             else:
@@ -920,7 +949,7 @@ def check_path(folder, args):
 #
 
 
-def dbtool_main():
+def main():
     parser = argparse.ArgumentParser(
         prog=__prog__,
         formatter_class=argparse.RawTextHelpFormatter,
@@ -1112,8 +1141,6 @@ def dbtool_main():
         o = Sweep.objects.last()
         logger.info(o)
     elif args.latest:
-        if args.markdown:
-            logger.hideLogOnScreen()
         check_latest(args.source, markdown=args.markdown)
     elif args.prune:
         if len(args.source) == 0:
@@ -1121,10 +1148,11 @@ def dbtool_main():
         for source in args.source:
             check_source(source, remove=True)
     elif args.sweep:
-        if args.markdown:
-            logger.hideLogOnScreen()
         if len(args.source) == 0:
             o = Sweep.objects.last()
+            if not isinstance(o, Sweep):
+                logger.info(f"Expected a Sweep entry here")
+                return
             show_sweep_summary(o.name, markdown=args.markdown)
         else:
             for source in args.source:
@@ -1134,7 +1162,13 @@ def dbtool_main():
         params = params_from_source("RAXPOL-202202*")
         pp.pprint(params)
     elif args.update:
-        update_visitors(verbose=0 if args.quiet else args.verbose)
+        print(args.source)
+        if not args.source:
+            update_visitors(verbose=0 if args.quiet else args.verbose)
+        else:
+            for source in args.source:
+                print(f"Updating visitors from {source} ...")
+                update_visitors(verbose=0 if args.quiet else args.verbose, file=source)
     elif args.visitor:
         show_visitor_log(markdown=args.markdown, show_city=args.show_city, recent=0 if args.all else args.recent)
     elif args.check_path:
@@ -1148,4 +1182,4 @@ def dbtool_main():
 ###
 
 if __name__ == "__main__":
-    dbtool_main()
+    main()

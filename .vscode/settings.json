@@ -123,5 +123,7 @@
   "C_Cpp_Runner.showCompilationTime": false,
   "C_Cpp_Runner.useLinkTimeOptimization": false,
   "C_Cpp_Runner.msvcSecureNoWarnings": false,
-  "json.format.enable": true
+  "json.format.enable": true,
+  "python-envs.defaultEnvManager": "ms-python.python:pyenv",
+  "python.analysis.indexing.followSymlinkedFolders": false
 }

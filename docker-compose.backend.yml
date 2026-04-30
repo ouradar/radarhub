@@ -42,7 +42,7 @@ services:
     volumes:
       - ${RH_DATASHOP_DATA}:/mnt/data
   db:
-    image: postgres:17
+    image: postgres:18
     pull_policy: if_not_present
     restart: unless-stopped
     # Recommended by postgres image documentation
@@ -54,7 +54,7 @@ services:
       - POSTGRES_PASSWORD_FILE=/run/secrets/database_pass
     # See `PGDATA` at https://hub.docker.com/_/postgres/
     volumes:
-      - db-data:/var/lib/postgresql/data
+      - db-data:/var/lib/postgresql
     # Use secrets to avoid situations where sensitive info leaks through container environment variables.
     secrets:
       - database_name
@@ -73,20 +73,20 @@ services:
       retries: 5
       start_period: 80s
       start_interval: 5s
-  ldm:
-    build:
-      context: .
-      target: ldm
-    image: ldm
-    pull_policy: if_not_present
-    restart: no
-    ports:
-      - "${RH_LDM_PORT}:388"
-    volumes:
-      - fifo-data:/mnt
-      - ldm-data:/home/ldm/var
-      - ${RH_DATASHOP_DATA}:/mnt/data
-      - ${RH_LDM_ETC}:/home/ldm/etc
+  # ldm:
+  #   build:
+  #     context: .
+  #     target: ldm
+  #   image: ldm
+  #   pull_policy: if_not_present
+  #   restart: no
+  #   ports:
+  #     - "${RH_LDM_PORT}:388"
+  #   volumes:
+  #     - fifo-data:/mnt
+  #     - ldm-data:/home/ldm/var
+  #     - ${RH_DATASHOP_DATA}:/mnt/data
+  #     - ${RH_LDM_ETC}:/home/ldm/etc
 # Using default options for volumes creates a local volume under the
 # "/var/lib/docker/volumes" directory on the host machine to persist data.
 # See, https://docs.docker.com/reference/compose-file/volumes/

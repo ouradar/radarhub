@@ -23,13 +23,13 @@ import argparse
 import textwrap
 import threading
 import websocket
-
 import numpy as np
 
 from enums import RadarHubType
 
+
 sys.path.append("../")
-from common import colorize
+from common import colorize, colored_variables
 
 with open("../frontend/package.json") as fid:
     __version__ = json.load(fid)["version"]
@@ -56,6 +56,8 @@ class client(websocket.WebSocketApp):
                 secret = fid.read().strip()
         if len(secret) != 22:
             secret = "RadarHub123456789abcde"
+        if verbose:
+            print(colored_variables(url))
         super().__init__(url, header={"Sec-WebSocket-Key": f"{secret}=="})
         self.on_open = handleOpen
         self.on_close = handleClose
@@ -100,11 +102,13 @@ class client(websocket.WebSocketApp):
 
 
 class Reporter:
+    verbose = 0
     slice_index = 3
 
-    def __init__(self, name, host, verbose=0, control=2):
+    def __init__(self, name, host, ssl=False, verbose=0, control=2):
         self.name = name
         self.host = host
+        self.prot = "wss" if ssl else "ws"
         self.verbose = verbose
         self.control = control
         self.wantActive = True
@@ -116,7 +120,7 @@ class Reporter:
     def start(self):
         self.rt = threading.Thread(target=self.run)
         self.rt.start()
-        url = f"ws://{self.host}/ws/radar/{self.name}/"
+        url = f"{self.prot}://{self.host}/ws/radar/{self.name}/"
         self.ws = client(url, verbose=self.verbose)
         self.ws.start()
 
@@ -125,7 +129,7 @@ class Reporter:
         if self.ws:
             self.ws.stop()
         self.rt.join()
-        print(f"R.wantActive = {R.wantActive}")
+        print(f"R.wantActive = {self.wantActive}")
 
     def disconnect(self):
         self.connected = False
@@ -156,7 +160,7 @@ class Reporter:
             print(colorize("Busy run loop", "red"))
 
         j = 1
-        while self.wantActive:
+        while self.wantActive and self.ws:
             # Ascope
             #
             # Emulate some kind of linear chirp with noise and phase
@@ -271,9 +275,9 @@ healths = [
         "Pedestal EL": {"Value": "3.18 deg", "Enum": 0},
         "Pedestal Update": "251.021 Hz",
         "PedestalHealthEnd": 0,
-        "GPS Valid": {"Value": True, "Enum": 3},
-        "GPS Latitude": {"Value": "35.2369167", "Enum": 3},
-        "GPS Longitude": {"Value": "-97.4638233", "Enum": 3},
+        "GPS Valid": {"Value": True, "Enum": 0},
+        "GPS Latitude": {"Value": "35.2369167", "Enum": 0},
+        "GPS Longitude": {"Value": "-97.4638233", "Enum": 0},
         "T-Box Bearing": {"Value": "-448.9 deg", "Enum": 0},
         "T-Box Temp": {"Value": "19.6 degC", "Enum": 0},
         "T-Box Pressure": {"Value": "985.7 hPa", "Enum": 0},
@@ -325,9 +329,9 @@ healths = [
         "Pedestal EL": {"Value": "3.18 deg", "Enum": 0},
         "Pedestal Update": "251.021 Hz",
         "PedestalHealthEnd": 0,
-        "GPS Valid": {"Value": True, "Enum": 3},
-        "GPS Latitude": {"Value": "35.2369165", "Enum": 3},
-        "GPS Longitude": {"Value": "-97.4638230", "Enum": 3},
+        "GPS Valid": {"Value": True, "Enum": 0},
+        "GPS Latitude": {"Value": "35.2369165", "Enum": 0},
+        "GPS Longitude": {"Value": "-97.4638230", "Enum": 0},
         "T-Box Bearing": {"Value": "-448.9 deg", "Enum": 0},
         "T-Box Temp": {"Value": "19.6 degC", "Enum": 0},
         "T-Box Pressure": {"Value": "984.3 hPa", "Enum": 0},
@@ -379,9 +383,9 @@ healths = [
         "Pedestal EL": {"Value": "3.18 deg", "Enum": 0},
         "Pedestal Update": "251.021 Hz",
         "PedestalHealthEnd": 0,
-        "GPS Valid": {"Value": True, "Enum": 3},
-        "GPS Latitude": {"Value": "35.2369165", "Enum": 3},
-        "GPS Longitude": {"Value": "-97.4638230", "Enum": 3},
+        "GPS Valid": {"Value": False, "Enum": 5},
+        "GPS Latitude": {"Value": "35.2369165", "Enum": 5},
+        "GPS Longitude": {"Value": "-97.4638230", "Enum": 5},
         "T-Box Bearing": {"Value": "-448.9 deg", "Enum": 0},
         "T-Box Temp": {"Value": "19.6 degC", "Enum": 0},
         "T-Box Pressure": {"Value": "985.0 hPa", "Enum": 0},
@@ -433,9 +437,9 @@ healths = [
         "Pedestal EL": {"Value": "3.18 deg", "Enum": 0},
         "Pedestal Update": "251.021 Hz",
         "PedestalHealthEnd": 0,
-        "GPS Valid": {"Value": True, "Enum": 3},
-        "GPS Latitude": {"Value": "35.2369165", "Enum": 3},
-        "GPS Longitude": {"Value": "-97.4638230", "Enum": 3},
+        "GPS Valid": {"Value": False, "Enum": 5},
+        "GPS Latitude": {"Value": "35.2369165", "Enum": 5},
+        "GPS Longitude": {"Value": "-97.4638230", "Enum": 5},
         "T-Box Bearing": {"Value": "-448.9 deg", "Enum": 0},
         "T-Box Temp": {"Value": "19.6 degC", "Enum": 0},
         "T-Box Pressure": {"Value": "985.0 hPa", "Enum": 0},
@@ -465,6 +469,9 @@ def handleSignals(sig, frame):
 
 
 def handleOpen(ws):
+    if R is None:
+        print("Reporter not initialized")
+        return
     if R.verbose:
         print(f"ONOPEN")
     if R.verbose < 3:
@@ -476,6 +483,9 @@ def handleOpen(ws):
 
 
 def handleClose(ws, code, message):
+    if R is None:
+        print("Reporter not initialized")
+        return
     R.disconnect()
     if R.verbose:
         print(f"ONCLOSE code={code}   message={message}")
@@ -483,6 +493,9 @@ def handleClose(ws, code, message):
 
 def handleMessage(ws, message):
     global R
+    if R is None:
+        print("Reporter not initialized")
+        return
     controlsNeedUpdate = False
     if R.verbose:
         show = colorize(message, "yellow")
@@ -526,7 +539,11 @@ def handleMessage(ws, message):
 
 
 def updateControls(ws, version=2):
-    print("Making controls ...")
+    if R is None:
+        print("Reporter not initialized")
+        return
+    if R.verbose:
+        print("Making controls ...")
     if version == 1:
         controls = {
             "pathway": R.name,
@@ -634,6 +651,7 @@ def main():
     parser.add_argument(
         "-s",
         dest="ssl",
+        action="store_true",
         help="foces SSL to be on. Otherwise, it is inferred from\n" "the port number, i.e., 443 on, else off",
     )
     parser.add_argument(
@@ -650,10 +668,24 @@ def main():
 
     signal.signal(signal.SIGINT, handleSignals)
 
+    if args.host.startswith("http://"):
+        args.ssl = False
+        args.host = args.host[7:]
+    elif args.host.startswith("https://"):
+        args.ssl = True
+        args.host = args.host[8:]
+    if args.host.endswith(":443"):
+        args.ssl = True
+
+    if args.verbose:
+        print(f"{colored_variables(args.ssl, args.host)}")
+
     global R
-    R = Reporter(args.name, args.host, verbose=args.verbose, control=args.control)
+    R = Reporter(args.name, args.host, args.ssl, verbose=args.verbose, control=args.control)
     R.start()
 
+
+###
 
 if __name__ == "__main__":
     main()

@@ -14,6 +14,7 @@ services:
     ports:
       - "8000:8000"
     environment:
+      - DJANGO_INIT=${RH_DJANGO_INIT}
       - DJANGO_DEBUG=${RH_DJANGO_DEBUG}
       - RH_DATABASE_HOST=${RH_DATABASE_HOST}
       - RH_DATABASE_NAME_FILE=/run/secrets/database_name

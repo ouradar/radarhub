@@ -2,4 +2,4 @@
 
 cd /app
 
-datashop -H 0.0.0.0 -p 50000 -c 4
+datashop -H 0.0.0.0 -p ${RH_DATASHOP_PORT} -c 4

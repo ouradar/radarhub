@@ -20,7 +20,6 @@ if settings.DEBUG:
         f"{colored_variables(settings.CODE_HASH)}\n"
         + f"{colored_variables(settings.CSS_HASH)}\n"
         + f"{colored_variables(settings.VERSION)}\n"
-        + f"{colored_variables(settings.BRANCH)}\n"
         + f"{colored_variables(settings.ENTRIES)}\n"
         + f"{colored_variables(default_pathway)}\n"
     )
@@ -41,17 +40,17 @@ def make_context_vars(request, pathway=default_pathway):
     else:
         radars_to_show = []
     print("default_pathway:", default_pathway)
+    email = getattr(user, "email", None) if user.is_authenticated else "anon"
     output = {
         "pathway": pathway,
         "default_pathway": default_pathway,
         "name": settings.RADARS.get(pathway, {}).get("name", ""),
-        "user": user.email if user.is_authenticated else None,
+        "user": email,
         "ip": get_client_ip(request),
         "version": settings.VERSION,
-        "branch": settings.BRANCH,
         "css_hash": settings.CSS_HASH,
         "code_hash": settings.CODE_HASH,
-        "origin": location(pathway) if pathway in settings.RADARS else None,
+        "origin": location(pathway),
         "radars": radars_to_show,
     }
     return output
@@ -69,7 +68,6 @@ def index(request):
         "vars": context_vars,
         "css": settings.CSS_HASH,
         "code": settings.CODE_HASH,
-        "branch": settings.BRANCH,
         "version": settings.VERSION,
         "control": default_pathway,
     }

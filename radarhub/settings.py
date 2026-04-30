@@ -20,7 +20,9 @@ SIMULATE = False
 # SECURITY WARNING
 # SECURITY WARNING    SECURITY WARNING    SECURITY WARNING    SECURITY WARNING
 
-DEBUG = str_to_bool_permissive(os.getenv("DJANGO_DEBUG", ""))
+DEBUG = str_to_bool_permissive(os.getenv("DJANGO_DEBUG", "False"))
+USE_SQLITE = str_to_bool_permissive(os.getenv("DJANGO_USE_SQLITE", "False"))
+
 if DEBUG:
     VERBOSE = 2
 
@@ -36,7 +38,6 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
 RECEPTION_DIR = BASE_DIR / "reception"
 LOG_DIR = os.path.expanduser("~/logs") if DEBUG else "/var/log/radarhub"
-
 
 if not os.path.isdir(LOG_DIR):
     print(f"Creating directory {LOG_DIR} ...")
@@ -112,39 +113,42 @@ TEMPLATES = [
 WSGI_APPLICATION = "radarhub.wsgi.application"
 
 # Database
+# If both environmental variables and user settings are provided,
+# user settings will override environment variables.
 
-if DEBUG:
+PG_NAME = load_env_var("RH_DATABASE_NAME", "radarhub")
+PG_HOST = load_env_var("RH_DATABASE_HOST", "localhost")
+PG_PORT = load_env_var("RH_DATABASE_PORT", "5432")
+PG_USER = load_env_var("RH_DATABASE_USER", "")
+PG_PASS = load_env_var("RH_DATABASE_PASS", "")
 
-    DATABASE_DIR = BASE_DIR / "database"
+user_database_settings = user_settings.get("database", {})
+PG_NAME = user_database_settings.get("name", PG_NAME)
+PG_HOST = user_database_settings.get("host", PG_HOST)
+PG_PORT = user_database_settings.get("port", PG_PORT)
+PG_USER = user_database_settings.get("user", PG_USER)
+PG_PASS = user_database_settings.get("pass", PG_PASS)
 
+if USE_SQLITE:
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
-            "NAME": DATABASE_DIR / "db.sqlite3",
+            "NAME": BASE_DIR / "database/db.sqlite3",
         }
     }
-
-    # DATABASE_ROUTERS = ["radarhub.dbrouter.DbRouter"]
-
 else:
-
-    PG_HOST = load_env_var("RH_DATABASE_HOST", "")
-    PG_PORT = load_env_var("RH_DATABASE_PORT", "5432")
-    PG_DBNAME = load_env_var("RH_DATABASE_NAME", "")
-    PG_DBUSER = load_env_var("RH_DATABASE_USER", "")
-    PG_DBPASS = load_env_var("RH_DATABASE_PASS", "")
-
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
+            "NAME": PG_NAME,
             "HOST": PG_HOST,
             "PORT": PG_PORT,
-            "NAME": PG_DBNAME,
-            "USER": PG_DBUSER,
-            "PASSWORD": PG_DBPASS,
+            "USER": PG_USER,
+            "PASSWORD": PG_PASS,
         }
     }
-
+    if not PG_USER or not PG_PASS:
+        print("WARNING: Database user or password not set.")
 
 # Password validation
 # https://docs.djangoproject.com/en/3.2/ref/settings/#auth-password-validators
@@ -206,7 +210,7 @@ CHANNEL_LAYERS = {
 
 file = FRONTEND_DIR / "package.json"
 VERSION = json.load(open(file)).get("version", "0.0.0") if os.path.exists(file) else "0.0.0"
-BRANCH = os.popen("git rev-parse --abbrev-ref HEAD").read().strip()
+# BRANCH = os.popen("git rev-parse --abbrev-ref HEAD").read().strip()
 
 # Radar Collection
 #
@@ -304,13 +308,13 @@ WEBPACK_LOADER = {
 
 # CSS / JS / JSX files to SHA-256 Hash
 
-CSS_HASH = hash_files(glob.glob(os.path.join(FRONTEND_DIR / "static/css", "*.css")))
+CSS_HASH = hash_files(glob.glob(str(FRONTEND_DIR / "static/css/*.css")))
 
-CODE_HASH = hash_files(glob.glob(os.path.join(FRONTEND_DIR / "src/components", "*.js*")))
+CODE_HASH = hash_files(glob.glob(str(FRONTEND_DIR / "src/components/*.js*")))
 
 # Webpack entries
 
-ENTRIES = get_webpack_entries(FRONTEND_DIR / "webpack.config.js")
+ENTRIES = get_webpack_entries(str(FRONTEND_DIR / "webpack.config.js"))
 
 # Some some settings
 

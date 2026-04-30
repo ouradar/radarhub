@@ -207,6 +207,7 @@ The following values should be added to a file called `.env` in the same directo
 * `RH_RADARHUB_DATA` - a directory location on the host machine to mount which provides radar data access to the `radarhub` service.
 * `RH_REDIS_HOSTPORT` - the host and port of the `redis` service.
 * `RH_DATASHOP_HOST` - the hostname of the `datashop` service.
+* `RH_DATASHOP_PORT` - the port to bind on the host machine for the `datashop` service.
 * `RH_DATASHOP_DATA` - a directory location on the host machine to mount which provides radar data access to the `datashop` service.
 * `RH_PGADMIN_EMAIL` - an email address to associate with the default account for PG Admin.
 * `RH_PGADMIN_PASS` - the password for the default account for PG Admin.

@@ -45,12 +45,17 @@ class Radar(AsyncWebsocketConsumer):
     async def connect(self):
         global tic
         myname = colorize("Radar.connect()", "green")
-        if "pathway" not in self.scope["url_route"]["kwargs"]:
+        kwargs = self.scope.get("url_route", {}).get("kwargs", {})
+        client = self.scope.get("client", [])
+        if "pathway" not in kwargs:
             logger.error("Keyword 'pathway' is expected.")
             return await self.close()
-        self.pathway = self.scope["url_route"]["kwargs"]["pathway"]
-        self.address = self.scope["client"][0]
-        self.name = self.pathway
+        if not client:
+            logger.error(f"{myname} Client information is expected.")
+            return await self.close()
+        self.address = client[0]
+        self.pathway = kwargs["pathway"]
+        self.name = kwargs.get("name", self.pathway)
         self.prettyName = pretty_object_name("Radar", self.pathway, self.address)
         myname = self.prettyName + colorize(".connect()", "green")
         info = color_name_value("capacity", self.channel_layer.get_capacity("backhaul"))
@@ -97,7 +102,7 @@ class Radar(AsyncWebsocketConsumer):
             logger.info(f"{myname} nothing")
             return
         payload_type = bytes_data[0]
-        if payload_type == RadarHubType.Handshake:
+        if payload_type == RadarHubType.Handshake: # type: ignore (Pylance does not recognize RadarHubType)
             # Type RadarHubType.Handshake (1) should come in as {"command":"radarConnect", "pathway":"demo", "name":"Demo"}
             text_data = bytes_data[1:].decode("utf-8")
             try:
@@ -128,7 +133,7 @@ class Radar(AsyncWebsocketConsumer):
                 },
             )
             return
-        elif payload_type == RadarHubType.Response:
+        elif payload_type == RadarHubType.Response: # type: ignore (Pylance does not recognize RadarHubType)
             text = bytes_data[1:].decode("utf-8")
             logger.info(f"{myname} '{colorize(text, 'yellow')}' ({color_name_value('len', len(text))})")
         elif settings.VERBOSE > 2:
@@ -175,17 +180,20 @@ class Radar(AsyncWebsocketConsumer):
         await self.close()
 
 
-# def makePrettyName(classname, name):
-#     return colorize(classname, "green") + "." + colorize(functionname, "yellow")
 class User(AsyncWebsocketConsumer):
     async def connect(self):
         global tic
         myname = colorize("User.connect()", "green")
-        if "pathway" not in self.scope["url_route"]["kwargs"]:
-            logger.error(f"{myname} Keyword 'pathway' is expected.")
+        kwargs = self.scope.get("url_route", {}).get("kwargs", {})
+        client = self.scope.get("client", [])
+        if "pathway" not in kwargs:
+            logger.error("Keyword 'pathway' is expected.")
             return await self.close()
-        self.pathway = self.scope["url_route"]["kwargs"]["pathway"]
-        self.address = self.scope["client"][0]
+        if not client:
+            logger.error(f"{myname} Client information is expected.")
+            return await self.close()
+        self.address = client[0]
+        self.pathway = kwargs["pathway"]
         self.prettyName = pretty_object_name("User", self.pathway, self.address)
         myname = self.prettyName + colorize(".connect()", "green")
         info = color_name_value("tic", tic)

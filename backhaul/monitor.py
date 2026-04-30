@@ -168,9 +168,11 @@ def cleanup(signum, frame):
 
     consumers.hangup()
     if signum == signal.SIGINT and sigIntHandler:
-        sigIntHandler(signum, frame)
+        print("SIGINT received, shutting down gracefully ...")
+    #     sigIntHandler(signum, frame)
     if signum == signal.SIGTERM and sigTermHandler:
-        sigTermHandler(signum, frame)
+        print("SIGTERM received, shutting down gracefully ...")
+    #     sigTermHandler(signum, frame)
     sys.exit(0)
 
 
@@ -343,7 +345,6 @@ class Monitor:
         else:
             self.thread = threading.Thread(target=self._monitor, args=(0.42,), daemon=True)
         self.thread.start()
-
 
     def stop(self):
         self.wantActive = False

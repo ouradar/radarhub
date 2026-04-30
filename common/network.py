@@ -1,5 +1,4 @@
 import os
-import re
 import glob
 import json
 import maxminddb
@@ -7,18 +6,16 @@ import urllib.request
 
 from functools import lru_cache
 
-FILE_DIR = os.path.dirname(__file__)
-BASE_DIR = os.path.dirname(FILE_DIR)
-DATABASE_DIR = os.path.join(BASE_DIR, "database")
-if not os.path.exists(DATABASE_DIR):
-    os.mkdir(DATABASE_DIR)
+base_dir = os.path.dirname(__file__)
+database_dir = os.path.join(base_dir, "database")
+if not os.path.exists(database_dir):
+    os.mkdir(database_dir)
 
-user_agent_strings_db = os.path.join(DATABASE_DIR, "user-agent-strings.json")
+user_agent_strings_db = os.path.join(database_dir, "user-agent-strings.json")
 user_agent_strings = {}
 
 ip_location_db_fid = None
-
-re_space = re.compile(r" \(.*\)")
+database_download_url = "https://radarhub.arrc.ou.edu/static/dbip-city-lite-2026-04.mmdb.gz"
 
 country_short = {"United States": "USA", "United Kingdom": "UK"}
 
@@ -39,18 +36,16 @@ def get_user_agent_string(user_agent, width=25, reload=False):
         oses = {"OS X": "macOS", "iPhone OS": "iOS", "unknown": "-"}
         return oses[key] if key in oses else key
 
-    if not user_agent[0].isalpha():
-        return f"- {user_agent[:18]}"
+    print(f"User agent: {user_agent} ({len(user_agent)})")
     if len(user_agent) == 0:
         return "-"
+    if not user_agent[0].isalpha():
+        return f"- {user_agent[:18]}"
     # API reference: http://www.useragentstring.com/pages/api.php
     global user_agent_strings
-    if len(user_agent_strings) == 0:
+    if len(user_agent_strings) == 0 and os.path.exists(user_agent_strings_db):
         with open(user_agent_strings_db) as fid:
             user_agent_strings = json.load(fid)
-        # if os.path.exists(settings.USER_AGENT_TABLE):
-        #     with open(settings.USER_AGENT_TABLE, "r") as fid:
-        #         user_agent_strings = json.load(fid)
     if user_agent in user_agent_strings and not reload:
         agent = user_agent_strings[user_agent]
         machine = _replace_os_string(agent["os_name"])
@@ -86,7 +81,7 @@ def get_user_agent_string(user_agent, width=25, reload=False):
 
 
 @lru_cache
-def get_ip_location(ip, show_city=False, abbreviate=False):
+def get_ip_location(ip, show_city=False, abbreviate=False, download=True):
     ip_num = [int(x) for x in ip.split(".")]
     if (
         ip_num[0] == 10
@@ -96,22 +91,67 @@ def get_ip_location(ip, show_city=False, abbreviate=False):
         return "Internal / VPN"
     global ip_location_db_fid
     if ip_location_db_fid is None:
-        dbs = sorted(glob.glob(f"{DATABASE_DIR}/*.mmdb"))
-        ip_location_db = dbs[0] if len(dbs) > 0 else None
-        if ip_location_db is None:
+        dbs = sorted(glob.glob(f"{database_dir}/*.mmdb"))
+        if len(dbs) == 0 and download:
+            print("Downloading IP location database...")
+            basename = os.path.basename(database_download_url)
+            database = os.path.join(database_dir, basename)
+            urllib.request.urlretrieve(database_download_url, database)
+            os.system(f"gunzip {database}")
+            ip_location_db = database.replace(".gz", "")
+        elif len(dbs) > 0:
+            ip_location_db = dbs[0]
+        else:
             return "(no IP table)"
         ip_location_db_fid = maxminddb.open_database(ip_location_db)
     info = ip_location_db_fid.get(ip)
-    if info is None:
+    if not isinstance(info, dict):
         return "-"
-    state = info["subdivisions"][0]["names"]["en"] if "subdivisions" in info else None
-    country = info["country"]["names"]["en"]
-    if country in country_short:
-        country = country_short[country]
+
+    def get_state(info: dict):
+        tmp = info.get("subdivisions", {})
+        if not isinstance(tmp, list) or len(tmp) == 0:
+            return None
+        tmp = tmp[0]
+        if not isinstance(tmp, dict) or "names" not in tmp:
+            return None
+        tmp = tmp["names"]
+        if not isinstance(tmp, dict) or "en" not in tmp:
+            return None
+        return str(tmp["en"]).strip()
+
+    def get_country(info: dict):
+        if "country" not in info:
+            return None
+        tmp = info["country"]
+        if not isinstance(tmp, dict) or "names" not in tmp:
+            return None
+        tmp = tmp["names"]
+        if not isinstance(tmp, dict) or "en" not in tmp:
+            return None
+        country = str(tmp["en"]).strip()
+        if country in country_short:
+            country = country_short[country]
+        return country
+
+    def get_city(info: dict):
+        if "city" not in info:
+            return "-"
+        tmp = info["city"]
+        if not isinstance(tmp, dict) or "names" not in tmp:
+            return "-"
+        tmp = tmp["names"]
+        if not isinstance(tmp, dict) or "en" not in tmp:
+            return "-"
+        city = str(tmp["en"]).strip()
+        return city
+
+    state = get_state(info)
+    country = get_country(info) or "-"
     origin = f"{state}, {country}" if state else country
     if show_city:
-        city = re_space.sub("", info["city"]["names"]["en"])
-        origin = f"{city}, " + origin
+        city = get_city(info)
+        origin = f"{city}, {origin}" if city else origin
     if abbreviate:
         origin = origin.replace("United States", "USA")
         origin = origin.replace("United Kingdom", "UK")
