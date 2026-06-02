@@ -14,7 +14,7 @@
 # BASE IMAGE  #
 ###############
 # FROM python:3.12-bookworm AS radarhub_base
-FROM python:3.12-slim-bookworm AS radarhub_base
+FROM python:3.12.12-slim-bookworm AS radarhub_base
 
 # Prevents Python from writing pyc files to disk
 ENV PYTHONDONTWRITEBYTECODE=1

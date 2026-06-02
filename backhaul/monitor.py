@@ -31,7 +31,8 @@ def relay_event(data):
     myname = colorize("relay_event()", "green")
     logger.info(f"{myname}   {colored_variables(data['items'])}")
     json_data = json.dumps(data).encode("utf-8")
-    relay.publish("sse-relay", json_data)
+    if relay:
+        relay.publish("sse-relay", json_data)
 
 
 def monitor(delay=1.0):

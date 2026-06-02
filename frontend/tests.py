@@ -18,6 +18,7 @@ radar.set_logger(logger)
 
 
 # Create your tests here.
+# Imcomplete -boonleng 2024-06-17
 class FrontendTestCase(TestCase):
     def setUp(self):
         Sweep.objects.create(time="2021-01-01 01:23:45Z", name="PX", scan="E4.0")

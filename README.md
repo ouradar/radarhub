@@ -196,6 +196,8 @@ If the deployment of RadarHub is not online, use the `docker compose logs` and `
 
 The following values should be added to a file called `.env` in the same directory as the `docker-compose.yml` file on the host. They will be used by Docker Compose as secrets passed to the services.
 
+* `COMPOSE_PROJECT_NAME` - the project name for Docker compose.
+* `RH_DJANGO_INIT` - initialize the database when the project up for the first time.
 * `RH_DJANGO_DEBUG` - controls whether the RadarHub Django app is run in Debug mode. Should be omitted or set to *"False"* for production environments. Set to *"True"* for additional logs and debug webpages in development environments.
 * `RH_DJANGO_SECRET` - sets the secret key used by Django for various secure web operations. See the Django [secret key] docs for more information. This should be set to a strong and secure value for production environments.
 * `RH_DATABASE_HOST` - the hostname of the SQL database server (Postgres, [Docker Postgres]), this is the name of the service that the `docker-compose.yml` file creates "db" or an external host address, if the DBMS is hosted elsewhere.
@@ -220,6 +222,8 @@ NOTE: `RH_DATASHOP_DATA` and `RH_RADARHUB_DATA` should be the same if both `rada
 
 Example `.env` file:
 ```bash
+COMPOSE_PROJECT_NAME="radarhub"
+RH_DJANGO_INIT=False
 RH_DJANGO_DEBUG=False
 RH_DJANGO_SECRET="django-insecure-5zk9_rg=98@@h+e6*iw63l9h*v_bo9+_xum)"
 RH_DATABASE_HOST="db"

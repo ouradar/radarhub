@@ -23,6 +23,7 @@ services:
       - RH_DJANGO_SECRET_FILE=/run/secrets/django_secret
       - RH_REDIS_HOSTPORT=${RH_REDIS_HOSTPORT}
       - RH_DATASHOP_HOST=${RH_DATASHOP_HOST}
+      - DOCKER_APP=True
     # volumes:
     #   - ${RH_RADARHUB_DATA}:/mnt/data
     secrets:
@@ -86,7 +87,7 @@ services:
       frontend:
         condition: service_healthy
   redis:
-    image: redis
+    image: redis:7.4-alpine
     command: redis-server --appendonly no --save ""
     pull_policy: if_not_present
     restart: unless-stopped

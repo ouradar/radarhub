@@ -1,7 +1,7 @@
 asgiref
-blib-py>=1.7.2
+blib-py
 channels
-channels_redis
+channels-redis
 daphne
 django
 django-allauth
@@ -13,8 +13,9 @@ netCDF4
 numpy
 oauthlib
 psycopg2-binary
-radar-data>=1.5.1
+radar-data
+redis[hiredis]==7.4.0
 setproctitle
 tqdm
 Twisted[tls,http2]
-websocket_client
+websocket-client
