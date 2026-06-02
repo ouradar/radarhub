@@ -684,7 +684,7 @@ class Sweep(models.Model):
             myname = colorize("Sweep.useDataShop()", "green")
             logger.info(f"{myname} client already exists")
             return
-        if settings.DATASHOP is None:
+        if not settings.DATASHOP:
             datashop = None
             return
         with lock:

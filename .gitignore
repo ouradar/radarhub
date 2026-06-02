@@ -1,8 +1,8 @@
 # Folders
+.DS_Store
 __pycache__
 .ipynb_checkpoints
 node_modules
-*.xcodeproj
 objects
 stash
 blob/*.docx
@@ -14,26 +14,26 @@ frontend/migrations
 frontend/migrations/[0-9]*.py
 frontend/static/data
 frontend/static/frontend
-frontend/static/images
 frontend/static/maps
-frontend/static/media
-frontend/static/scripts
+frontend/static/maps.tgz
 frontend/static/secrets
 screenshot
 screenlog.*
 *.a
 
 # Programs, etc.
-.DS_Store
 package-lock.json
 reporter/simple
 reporter/secret
 reporter/data
 reporter/dgen
 webpack-output.json
+
+# Symlinks
+down.sh
 docker-compose.yml
 
 # Settings and Secrets
+.env
 config/*
 radarhub/settings.json
-.env

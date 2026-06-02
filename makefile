@@ -11,7 +11,7 @@ up:
 	$(CC) compose up -d
 
 down:
-	$(CC) compose down
+	$(CC) compose down --remove-orphans
 
 build:
 	$(CC) compose build

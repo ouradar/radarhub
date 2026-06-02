@@ -24,34 +24,40 @@ class FrontendConfig(AppConfig):
         if "runserver" not in prog and "daphne" not in prog:
             return
 
+        run_main = bool(os.environ.get("RUN_MAIN", None))
+        docker_app = bool(os.environ.get("DOCKER_APP", None))
+
         # Set up logging
         root_logger = logging.getLogger()
         if len(root_logger.handlers):
             for h in root_logger.handlers:
                 h.setFormatter(MultiLineFormatter(log_format))
                 h.setLevel(logging.DEBUG if settings.VERBOSE > 1 else logging.INFO)
-        elif settings.DEBUG and settings.VERBOSE:
+        elif docker_app or settings.VERBOSE:
             h = logging.StreamHandler()
             h.setFormatter(MultiLineFormatter("%(levelname)-7s %(message)s"))
             logger.addHandler(h)
             logger.setLevel(logging.DEBUG if settings.VERBOSE > 1 else logging.INFO)
 
-        # On RadarHub server, we expect:
+        # On RadarHub server running on bare metal, we expect:
         # daphne -u /run/daphne/daphne0.sock --fd 0 --access-log
         # daphne -u /run/daphne/daphne1.sock --fd 0 --access-log
         # daphne -u /run/daphne/daphne2.sock --fd 0 --access-log
-        # :
         #
         # On development setup, we expect:
         # manage.py runserver 0:8000
         # manage.py runserver 0:8000
-        # :
-        # important: only one of them has RUN_MAIN == "true"
+        #
+        # IMPORTANT: only one of them has RUN_MAIN == "true"
+        #
+        # On docker-compose up, we expect:
+        # manage.py runserver 0.0.0.0:8000
+
         if "daphne" in prog:
             prog = "daphne " + " ".join(sys.argv[1:6])
-        run_main = bool(os.environ.get("RUN_MAIN", None))
         show = colorize(prog, "teal")
         logger.info(f"{show}   {colored_variables(run_main)}")
+
         if "runserver" in prog and not run_main:
             return
 
@@ -66,6 +72,8 @@ class FrontendConfig(AppConfig):
             logger.info("Using 🔒 \033[48;5;22;38;5;15m secure \033[m secret key ...")
         else:
             logger.info("Using 🔓 \033[48;5;88;38;5;15m insecure \033[m secret key ...")
+
+        logger.info(f"{colored_variables(settings.DATASHOP)}")
 
         # Django 5 discourages the use of the ORM before the app registry is ready. Hopefully, here is late enough.
         from frontend.models import Sweep

@@ -229,9 +229,10 @@ FIFO = user_settings.get("fifo", {"pipe", "/tmp/radarhub.fifo"})
 
 # DATASHOP source
 #
-# DATASHOP = None, "localhost" or another IP address, e.g., "10.197.14.52"
+# DATASHOP = "", "localhost" or another IP address, e.g., "10.197.14.52"
 
-DATASHOP = os.environ.get("RH_DATASHOP_HOST", None)
+DATASHOP = user_settings.get("datashop", os.environ.get("RH_DATASHOP_HOST", ""))
+
 
 # Prevent HttpResponse 301 for permanent forwards
 # APPEND_SLASH = False
