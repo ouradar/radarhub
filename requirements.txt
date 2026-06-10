@@ -14,7 +14,7 @@ numpy
 oauthlib
 psycopg2-binary
 radar-data
-redis[hiredis]==7.4.0
+redis[hiredis]
 setproctitle
 tqdm
 Twisted[tls,http2]

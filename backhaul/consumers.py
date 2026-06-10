@@ -63,8 +63,10 @@ PAYLOAD_CAPACITY = 100
 
 userRegistry = {}
 pathwayRegistry = {}
-payloadDefinition = json.dumps({e.name: e.value for e in RadarHubType})
 channelLayer = get_channel_layer()
+assert channelLayer is not None, "Backhaul.channelLayer is None, check your CHANNEL_LAYERS configuration"
+
+payloadDefinition = json.dumps({e.name: e.value for e in RadarHubType})
 lock = threading.Lock()
 tic = 0
 
@@ -118,16 +120,19 @@ def showRegistriesIfNeeded():
 
 
 def hangup():
-    logger.info(colorize("Backhaul.consumers.hangup()", "green"))
+    myname = colorize("Backhaul.consumers.hangup()", "green")
+    logger.info(myname)
     with lock:
         for registry in pathwayRegistry.values():
             registry["hangup"] = True
 
 
 def reset():
-    logger.info(colorize("Backhaul.consumers.reset()", "green"))
+    myname = colorize("Backhaul.consumers.reset()", "green")
+    logger.info(myname)
 
     async def _reset():
+        assert channelLayer is not None, f"{myname} channelLayer is None"
         await channelLayer.send(
             "backhaul",
             {
@@ -144,6 +149,11 @@ def reset():
 
 
 async def _runLoop(pathway):
+    registry = pathwayRegistry[pathway]
+    channel = registry.get("channel", None)
+    myname = pretty_object_name("Backhaul.runloop", pathway, channel[-8:])
+
+    assert channelLayer is not None, f"{myname} channelLayer is None"
     global pathwayChannels
     assert pathway in pathwayRegistry, f"{myname} {pathway} not found"
     payloadQueue = pathwayRegistry[pathway]["payloadQueue"]
@@ -153,9 +163,6 @@ async def _runLoop(pathway):
     assert commandQueue is not None, f"{myname} {pathway} commandQueue is None"
     assert responseQueue is not None, f"{myname} {pathway} responseQueue is None"
 
-    registry = pathwayRegistry[pathway]
-    channel = registry.get("channel", None)
-    myname = pretty_object_name("Backhaul.runloop", pathway, channel[-8:])
     logger.info(f"{myname} started")
 
     # Keep sending the group everything so long as pathway & channel continue to exist
@@ -302,38 +309,30 @@ class Backhaul(AsyncConsumer):
     # Reset everything, disconnect everyone, empty all registries
     async def resetChannels(self, event):
         myname = colorize("Backhaul.resetChannels()", "green")
-        logger.info(f"{myname} resetting ... {event}")
-        note = event.get("note", "bye")
+        assert channelLayer is not None, f"{myname} channelLayer is None"
         global userRegistry, pathwayRegistry
         with lock:
-            if len(pathwayRegistry):
-                logger.info(f"{myname} resetting pathwayChannels ...")
-                for pathway in pathwayRegistry.values():
-                    if pathway["channel"] is None:
-                        continue
-                    await channelLayer.send(
-                        pathway["channel"],
-                        {
-                            "type": "disconnectRadar",
-                            "note": note,
-                        },
-                    )
-                pathwayRegistry = {}
-            if len(userRegistry):
-                logger.info(f"{myname} resetting userChannels ...")
-                for user in userRegistry.keys():
-                    await channelLayer.send(
-                        user,
-                        {
-                            "type": "disconnectUser",
-                            "note": bytes(f"{RadarHubType.Response:c}{note}", "utf-8"),
-                        },
-                    )
-                userRegistry = {}
+            pathways = [pathway["channel"] for pathway in pathwayRegistry.values() if pathway["channel"] is not None]
+            users = list(userRegistry.keys())
+            pathwayRegistry.clear()
+            userRegistry.clear()
+        logger.info(f"{myname} resetting ... {event}")
+        note = event.get("note", "bye")
+        for channel in pathways:
+            await channelLayer.send(channel, {"type": "disconnectRadar", "note": note})
+        for channel in users:
+            await channelLayer.send(
+                channel,
+                {
+                    "type": "disconnectUser",
+                    "note": bytes(f"{RadarHubType.Response:c}{note}", "utf-8"),
+                },
+            )
 
     # When a new user connects from the GUI through User.connect()
     async def userInit(self, message):
         myname = colorize("Backhaul.userInit()", "green")
+        assert channelLayer is not None, f"{myname} channelLayer is None"
         assert message.keys() >= {"pathway", "channel"}, f"{myname} incomplete input {message}"
         pathway = message["pathway"]
         channel = message["channel"]
@@ -372,6 +371,7 @@ class Backhaul(AsyncConsumer):
     # When a user requests to connect through User.receive()
     async def userGreet(self, message):
         myname = colorize("Backhaul.userGreet()", "green")
+        assert channelLayer is not None, f"{myname} channelLayer is None"
         assert message.keys() >= {"pathway", "channel"}, f"{myname} incomplete input {message}"
         pathway = message["pathway"]
         channel = message["channel"]
@@ -398,11 +398,13 @@ class Backhaul(AsyncConsumer):
 
     # When a user interacts on the GUI through User.receive()
     async def userMessage(self, event):
-        myname = colorize("Backhaul.userMessage()", "green") + " " + colorize(event["pathway"], "pink")
+        myname = colorize("Backhaul.userMessage()", "green")
+        assert channelLayer is not None, f"{myname} channelLayer is None"
         assert event.keys() >= {"pathway", "channel", "command"}, f"{myname} incomplete input {event}"
         pathway = event["pathway"]
         channel = event["channel"]
         command = event["command"]
+        myname = pretty_object_name("Backhaul.userMessage", pathway, channel[-8:])
         # Intercept the 's' commands, consolidate the data stream the update the
         # request from the pathway. Everything else gets relayed to the pathway and
         # the response is relayed to the user that triggered the Nexus event
@@ -420,7 +422,7 @@ class Backhaul(AsyncConsumer):
         # Always queue up the command, let the runloop handle it
         commandQueue = pathwayRegistry[pathway]["commandQueue"]
         if commandQueue.full():
-            logger.warning(f"Command queue has {commandQueue.qsize()} items")
+            logger.warning(f"{myname}Command queue has {commandQueue.qsize()} items")
             return
         global tic
         if settings.VERBOSE:
@@ -437,6 +439,7 @@ class Backhaul(AsyncConsumer):
     # When a user disconnects from the GUI through User.disconnect()
     async def userDisconnect(self, message):
         myname = colorize("Backhaul.userDisconnect()", "green")
+        assert channelLayer is not None, f"{myname} channelLayer is None"
         assert message.keys() >= {"pathway", "channel"}, f"{myname} incomplete input {message}"
         pathway = message["pathway"]
         channel = message["channel"]
@@ -457,6 +460,7 @@ class Backhaul(AsyncConsumer):
     # When a new radar connects from the websocket through Radar.connect()
     async def radarInit(self, message):
         myname = colorize("Backhaul.radarInit()", "green")
+        assert channelLayer is not None, f"{myname} channelLayer is None"
         assert message.keys() >= {"pathway", "channel"}, f"{myname} incomplete input {message}"
         pathway = message["pathway"]
         channel = message["channel"]
@@ -508,13 +512,14 @@ class Backhaul(AsyncConsumer):
                 "pathway": pathway,
             },
         )
-        for userChannel in userRegistry.keys():
+        for userChannel in list(userRegistry.keys()):
             logger.info(f"Subscribing user {userChannel[-8:]} to {pathway}")
             await channelLayer.group_add(pathway, userChannel)
 
     # When a radar requests to connect through Radar.receive()
     async def radarGreet(self, event):
         myname = colorize("Backhaul.radarGreet()", "green")
+        assert channelLayer is not None, f"{myname} channelLayer is None"
         assert event.keys() >= {"pathway", "channel"}, f"{myname} incomplete input {event}"
         pathway = event["pathway"]
         channel = event["channel"]
@@ -548,6 +553,7 @@ class Backhaul(AsyncConsumer):
     # When a radar sends home a payload through Radar.receive()
     async def radarMessage(self, event):
         myname = colorize("Backhaul.radarMessage()", "green")
+        assert channelLayer is not None, f"{myname} channelLayer is None"
         assert event.keys() >= {"pathway", "channel", "payload"}, f"{myname} incomplete input {event}"
         pathway = event["pathway"]
         channel = event["channel"]
@@ -570,6 +576,7 @@ class Backhaul(AsyncConsumer):
     # When a radar diconnects through Radar.disconnect()
     async def radarDisconnect(self, event):
         myname = colorize("Backhaul.radarDisconnect()", "green")
+        assert channelLayer is not None, f"{myname} channelLayer is None"
         assert event.keys() >= {"pathway", "channel"}, f"{myname} incomplete input {event}"
         pathway = event["pathway"]
         channel = event["channel"]

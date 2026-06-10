@@ -7,7 +7,7 @@ from django.apps import AppConfig
 from django.conf import settings
 
 from common import log_format
-from common import colorize, colored_variables
+from common import colorize, colored_variables, show_settings
 from common.dailylog import MultiLineFormatter
 
 logger = logging.getLogger("frontend")
@@ -20,6 +20,20 @@ class FrontendConfig(AppConfig):
     name = "frontend"
 
     def ready(self):
+        # On RadarHub server running on bare metal, we expect:
+        # daphne -u /run/daphne/daphne0.sock --fd 0 --access-log
+        # daphne -u /run/daphne/daphne1.sock --fd 0 --access-log
+        # daphne -u /run/daphne/daphne2.sock --fd 0 --access-log
+        #
+        # On development setup, we expect:
+        # manage.py runserver 0:8000
+        # manage.py runserver 0:8000
+        #
+        # IMPORTANT: only one of them has RUN_MAIN == "true"
+        #
+        # On docker-compose up, we expect:
+        # manage.py runserver 0.0.0.0:8000
+
         prog = " ".join(sys.argv[:3])
         if "runserver" not in prog and "daphne" not in prog:
             return
@@ -39,29 +53,15 @@ class FrontendConfig(AppConfig):
             logger.addHandler(h)
             logger.setLevel(logging.DEBUG if settings.VERBOSE > 1 else logging.INFO)
 
-        # On RadarHub server running on bare metal, we expect:
-        # daphne -u /run/daphne/daphne0.sock --fd 0 --access-log
-        # daphne -u /run/daphne/daphne1.sock --fd 0 --access-log
-        # daphne -u /run/daphne/daphne2.sock --fd 0 --access-log
-        #
-        # On development setup, we expect:
-        # manage.py runserver 0:8000
-        # manage.py runserver 0:8000
-        #
-        # IMPORTANT: only one of them has RUN_MAIN == "true"
-        #
-        # On docker-compose up, we expect:
-        # manage.py runserver 0.0.0.0:8000
-
         if "daphne" in prog:
             prog = "daphne " + " ".join(sys.argv[1:6])
         show = colorize(prog, "teal")
         logger.info(f"{show}   {colored_variables(run_main)}")
 
-        if "runserver" in prog and not run_main:
+        if not run_main:
             return
 
-        logger.info(colored_variables(settings.DEBUG, settings.SIMULATE, settings.VERBOSE))
+        show_settings(settings, func=logger.debug)
 
         if "postgresql" in settings.DATABASES["default"]["ENGINE"]:
             logger.info("Using 🐘 \033[48;5;25;38;5;15m PostgreSQL \033[m ...")
@@ -72,8 +72,6 @@ class FrontendConfig(AppConfig):
             logger.info("Using 🔒 \033[48;5;22;38;5;15m secure \033[m secret key ...")
         else:
             logger.info("Using 🔓 \033[48;5;88;38;5;15m insecure \033[m secret key ...")
-
-        logger.info(f"{colored_variables(settings.DATASHOP)}")
 
         # Django 5 discourages the use of the ORM before the app registry is ready. Hopefully, here is late enough.
         from frontend.models import Sweep

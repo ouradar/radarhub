@@ -877,6 +877,8 @@ function catchup() {
           grid.counts = buffer.counts;
           grid.moreBefore = buffer.moreBefore;
           grid.moreAfter = buffer.moreAfter;
+          grid.symbol = buffer.symbol;
+          grid.scan = buffer.scan;
           grid.mode = "catchup";
           reviseGridItemsGrouped();
           let index = suggestGridIndex("catchup", buffer);

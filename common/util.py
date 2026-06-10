@@ -2,6 +2,8 @@ import os
 import re
 import hashlib
 
+from .cosmetics import colored_variables
+
 
 def get_redis_host_port(settings) -> tuple:
     """
@@ -18,6 +20,16 @@ def get_redis_host_port(settings) -> tuple:
     if isinstance(source, tuple) or isinstance(source, list):
         host, port = source[0], source[1]
         port = int(port)
+    elif isinstance(source, dict):
+        host = source.get("address", "localhost")
+        if isinstance(host, str) and "redis://" in host:
+            # string could be "redis://redis:6379/0", extract host and port
+            host = host.replace("redis://", "").split("/")[0]
+            parts = host.split(":")
+            host = parts[0]
+            port = int(parts[1]) if len(parts) > 1 else 6379
+        else:
+            port = int(source.get("port", 6379))
     elif isinstance(source, str) and "redis://" in source:
         # string could be "redis://redis:6379/0", extract host and port
         source = source.replace("redis://", "").split("/")[0]
@@ -77,3 +89,30 @@ def get_webpack_entries(file: str) -> list:
         text = " ".join([line.strip() for line in open(file).readlines()])
         return re.findall(r"(?<=\s)[a-z]*(?=:\s\{\simport)", text)
     return ["index"]
+
+
+def get_client_ip(request):
+    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
+    if x_forwarded_for:
+        ip = x_forwarded_for.split(",")[0]
+    else:
+        ip = request.META.get("REMOTE_ADDR")
+    return ip
+
+
+def show_settings(settings, func=print):
+    show = (
+        f"{colored_variables(settings.VERBOSE)}\n"
+        f"{colored_variables(settings.DEBUG)}\n"
+        f"{colored_variables(settings.SIMULATE)}\n"
+        f"{colored_variables(settings.BASE_DIR)}\n"
+        f"{colored_variables(settings.CONFIG_DIR)}\n"
+        f"{colored_variables(settings.FRONTEND_DIR)}\n"
+        f"{colored_variables(settings.LOG_DIR)}\n"
+        f"{colored_variables(settings.CODE_HASH)}\n"
+        f"{colored_variables(settings.CSS_HASH)}\n"
+        f"{colored_variables(settings.VERSION)}\n"
+        f"{colored_variables(settings.ENTRIES)}\n"
+        f"{colored_variables(settings.CHANNEL_LAYERS)}\n"
+    )
+    func(show)

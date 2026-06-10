@@ -172,6 +172,7 @@ def process(source):
     if item is None:
         logger.info(f"{colorize(source, 43)} {ignore}")
         return
+    parts["time"] = parts["time"].replace("_", "-")
     time = datetime.datetime.strptime(parts["time"], r"%Y%m%d-%H%M%S").replace(tzinfo=tzinfo)
     sweep = Sweep.objects.filter(time=time, name=name, scan=scan)
     if sweep:
