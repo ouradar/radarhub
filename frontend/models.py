@@ -29,7 +29,8 @@ from django.core.validators import int_list_validator
 from django.utils.translation import gettext_lazy
 from django.db import models
 
-from common import colorize, colored_variables, pretty_object_name, get_user_agent_string
+from blib.network import get_user_agent_string
+from common import colorize, colored_variables, pretty_object_name
 
 logger = logging.getLogger("frontend")
 pp = pprint.PrettyPrinter(indent=1, depth=2, width=120, sort_dicts=False)
@@ -59,7 +60,23 @@ dummy_data = {
         "V": np.array([[1, -3, 4], [-12, -10, -9], [11, 9, 3], [-3, -10, -9]], dtype=np.float32),
     },
 }
-empty_sweep = radar.empty_sweep.copy()
+empty_sweep = {
+    "kind": "U",
+    "txrx": "M",
+    "symbol": "U",
+    "time": 1369071296.0,
+    "latitude": 35.25527,
+    "longitude": -97.422413,
+    "sweepElevation": 0.5,
+    "sweepAzimuth": 42.0,
+    "gatewidth": 15.0,
+    "waveform": "s0",
+    "prf": 1000.0,
+    "elevations": np.empty((0, 0), dtype=np.float32),
+    "azimuths": np.empty((0, 0), dtype=np.float32),
+    "values": {"U": np.empty((0, 0), dtype=np.float32)},
+    "u8": {"U": np.empty((0, 0), dtype=np.uint8)},
+}
 empty_sweep.update({"comment": "Feel free to email data request to data@arrc.ou.edu"})
 
 lock = threading.Lock()

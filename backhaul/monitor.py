@@ -20,8 +20,6 @@ pp = pprint.PrettyPrinter(indent=1, depth=3, width=120, sort_dicts=False)
 ##
 
 host, port = get_redis_host_port(settings)
-relay = redis.StrictRedis(host=host, port=port, db=0)
-
 sigIntHandler = signal.getsignal(signal.SIGINT)
 sigTermHandler = signal.getsignal(signal.SIGTERM)
 wantActive = True
@@ -30,9 +28,18 @@ wantActive = True
 def relay_event(data):
     myname = colorize("relay_event()", "green")
     logger.info(f"{myname}   {colored_variables(data['items'])}")
-    json_data = json.dumps(data).encode("utf-8")
-    if relay:
-        relay.publish("sse-relay", json_data)
+    json_data = json.dumps(data)
+    relay = redis.Redis(
+        host=host,
+        port=port,
+        db=0,
+        socket_timeout=5,
+        socket_connect_timeout=5,
+        health_check_interval=10,
+        decode_responses=True,
+    )
+    n = relay.publish("sse-relay", json_data)
+    logger.debug(f"{myname} Published event to {n} subscribers")
 
 
 def monitor(delay=1.0):
@@ -117,7 +124,7 @@ def monitor(delay=1.0):
             relay_event(data)
             collection[pathway] = (latest_sweeps, hourly_count)
         if busy_count == 0:
-            if settings.VERBOSE > 1 and settings.DEBUG:
+            if settings.VERBOSE and settings.DEBUG:
                 logger.debug(f"{myname} Sleeping ...")
             for _ in range(10):
                 if not wantActive:
@@ -206,146 +213,146 @@ def stop():
 
 
 # WIP: Could refactor things into a class? Not really necessary. This is a developer quirk.
-class Monitor:
-    def __init__(self):
-        self.thread = None
-        self.active = False
-        self.delay = 1.0
-        self.wantActive = True
+# class Monitor:
+#     def __init__(self):
+#         self.thread = None
+#         self.active = False
+#         self.delay = 1.0
+#         self.wantActive = True
 
-    def _monitor(self):
-        myname = colorize("monitor()", "green")
-        Sweep.setLogger(logger)
-        Sweep.useDataShop(n=1)
-        collection = {}
+#     def _monitor(self):
+#         myname = colorize("monitor()", "green")
+#         Sweep.setLogger(logger)
+#         Sweep.useDataShop(n=1)
+#         collection = {}
 
-        # Django 5 discourages the use of the ORM before the app registry is ready
-        time.sleep(self.delay)
+#         # Django 5 discourages the use of the ORM before the app registry is ready
+#         time.sleep(self.delay)
 
-        for pathway, item in settings.RADARS.items():
-            if pathway == "demo":
-                continue
-            name = item["prefix"]
-            sweeps = []
-            day = Day.objects.filter(name=name)
-            if day.exists():
-                day = day.latest("date")
-                hourly_count = day.hourly_count
-                sweeps = Sweep.objects.filter(time__range=day.latest_datetime_range, name=name)
-            else:
-                hourly_count = ",".join("0" * 24)
-                logger.info(f"{myname} No Day objects yet for {pathway} / {name}")
-            count = len(sweeps)
-            logger.info(f"{myname} Building cache for {colored_variables(pathway)} ...")
-            threads = []
+#         for pathway, item in settings.RADARS.items():
+#             if pathway == "demo":
+#                 continue
+#             name = item["prefix"]
+#             sweeps = []
+#             day = Day.objects.filter(name=name)
+#             if day.exists():
+#                 day = day.latest("date")
+#                 hourly_count = day.hourly_count
+#                 sweeps = Sweep.objects.filter(time__range=day.latest_datetime_range, name=name)
+#             else:
+#                 hourly_count = ",".join("0" * 24)
+#                 logger.info(f"{myname} No Day objects yet for {pathway} / {name}")
+#             count = len(sweeps)
+#             logger.info(f"{myname} Building cache for {colored_variables(pathway)} ...")
+#             threads = []
 
-            def _load_sweep(sweep):
-                logger.info(f"{myname} Loading {name}-{sweep.locator} ...")
-                sweep.load()
+#             def _load_sweep(sweep):
+#                 logger.info(f"{myname} Loading {name}-{sweep.locator} ...")
+#                 sweep.load()
 
-            for sweep in sweeps[max(0, count - 16) : count]:
-                t = threading.Thread(target=_load_sweep, args=(sweep,))
-                threads.append(t)
-                t.start()
-                if len(threads) >= 4:
-                    for t in threads:
-                        t.join()
-                    threads = []
-            for t in threads:
-                t.join()
-            collection[pathway] = (sweeps, hourly_count)
+#             for sweep in sweeps[max(0, count - 16) : count]:
+#                 t = threading.Thread(target=_load_sweep, args=(sweep,))
+#                 threads.append(t)
+#                 t.start()
+#                 if len(threads) >= 4:
+#                     for t in threads:
+#                         t.join()
+#                     threads = []
+#             for t in threads:
+#                 t.join()
+#             collection[pathway] = (sweeps, hourly_count)
 
-        logger.info(f"{myname} Started")
+#         logger.info(f"{myname} Started")
 
-        no_day_warning = 0
-        while self.wantActive:
-            busy_count = 0
-            for pathway, item in settings.RADARS.items():
-                if pathway == "demo":
-                    continue
-                name = item["prefix"]
-                sweeps, hourly_count = collection[pathway]
-                day = Day.objects.filter(name=name)
-                if not day.exists():
-                    no_day_warning += 1
-                    if no_day_warning < 3 or no_day_warning % 100 == 0:
-                        logger.info(f"{myname} No Day objects yet for {pathway} / {name}")
-                    continue
-                day = day.latest("date")
-                if hourly_count == day.hourly_count:
-                    continue
-                if settings.VERBOSE > 1:
-                    day.show()
-                hourly_count = day.hourly_count
-                latest_sweeps = Sweep.objects.filter(time__range=day.latest_datetime_range, name=name)
-                delta = [item for item in latest_sweeps if item not in sweeps]
-                if len(delta) == 0:
-                    continue
-                # Do a read to cache the latest data
-                for sweep in delta:
-                    logger.info(f"{myname} Added new: {name}-{sweep.locator} ...")
-                    # sweep.load()
-                data = {
-                    "pathway": pathway,
-                    "items": [sweep.locator for sweep in delta],
-                    "hoursActive": [int(c) for c in hourly_count.split(",")],
-                    "time": datetime.datetime.now(datetime.UTC).isoformat(),
-                }
-                busy_count += 1
-                relay_event(data)
-                collection[pathway] = (latest_sweeps, hourly_count)
-            if busy_count == 0:
-                if settings.VERBOSE > 1 and settings.DEBUG:
-                    logger.debug(f"{myname} Sleeping ...")
-                for _ in range(10):
-                    if not self.wantActive:
-                        break
-                    time.sleep(0.1)
+#         no_day_warning = 0
+#         while self.wantActive:
+#             busy_count = 0
+#             for pathway, item in settings.RADARS.items():
+#                 if pathway == "demo":
+#                     continue
+#                 name = item["prefix"]
+#                 sweeps, hourly_count = collection[pathway]
+#                 day = Day.objects.filter(name=name)
+#                 if not day.exists():
+#                     no_day_warning += 1
+#                     if no_day_warning < 3 or no_day_warning % 100 == 0:
+#                         logger.info(f"{myname} No Day objects yet for {pathway} / {name}")
+#                     continue
+#                 day = day.latest("date")
+#                 if hourly_count == day.hourly_count:
+#                     continue
+#                 if settings.VERBOSE > 1:
+#                     day.show()
+#                 hourly_count = day.hourly_count
+#                 latest_sweeps = Sweep.objects.filter(time__range=day.latest_datetime_range, name=name)
+#                 delta = [item for item in latest_sweeps if item not in sweeps]
+#                 if len(delta) == 0:
+#                     continue
+#                 # Do a read to cache the latest data
+#                 for sweep in delta:
+#                     logger.info(f"{myname} Added new: {name}-{sweep.locator} ...")
+#                     # sweep.load()
+#                 data = {
+#                     "pathway": pathway,
+#                     "items": [sweep.locator for sweep in delta],
+#                     "hoursActive": [int(c) for c in hourly_count.split(",")],
+#                     "time": datetime.datetime.now(datetime.UTC).isoformat(),
+#                 }
+#                 busy_count += 1
+#                 relay_event(data)
+#                 collection[pathway] = (latest_sweeps, hourly_count)
+#             if busy_count == 0:
+#                 if settings.VERBOSE > 1 and settings.DEBUG:
+#                     logger.debug(f"{myname} Sleeping ...")
+#                 for _ in range(10):
+#                     if not self.wantActive:
+#                         break
+#                     time.sleep(0.1)
 
-        logger.info(f"{myname} Stopped")
+#         logger.info(f"{myname} Stopped")
 
-    def _simulate(self):
-        myname = colorize("simulate()", "green")
-        logger.info(f"{myname} Started")
+#     def _simulate(self):
+#         myname = colorize("simulate()", "green")
+#         logger.info(f"{myname} Started")
 
-        hourly_count = [0] * 24
-        sweep_time = datetime.datetime(2022, 3, 10, 23, 50, 12)
-        sweep_day = sweep_time.day
+#         hourly_count = [0] * 24
+#         sweep_time = datetime.datetime(2022, 3, 10, 23, 50, 12)
+#         sweep_day = sweep_time.day
 
-        tic = 0
-        block = 1
-        scans = ["E2.0", "E4.0", "E6.0", "E8.0", "E10.0"]
-        while self.wantActive:
-            for pathway in settings.RADARS.keys():
-                if pathway == "demo":
-                    continue
-                items = []
-                for _ in range(random.randint(1, 3)):
-                    sweep_time += datetime.timedelta(seconds=300)
-                    time_string = sweep_time.strftime(r"%Y%m%d-%H%M%S")
-                    if sweep_day != sweep_time.day:
-                        sweep_day = sweep_time.day
-                        hourly_count = [0] * 24
-                    if tic % block == 0:
-                        scan = scans[int(tic / block) % len(scans)]
-                        items.append(f"{time_string}-{scan}")
-                        hourly_count[sweep_time.hour] += 1
-                    tic += 1
-                data = {"pathway": pathway, "items": items, "hoursActive": hourly_count, "time": sweep_time.isoformat()}
-                relay_event(data)
-            for _ in range(50):
-                if not self.wantActive:
-                    break
-                time.sleep(0.1)
+#         tic = 0
+#         block = 1
+#         scans = ["E2.0", "E4.0", "E6.0", "E8.0", "E10.0"]
+#         while self.wantActive:
+#             for pathway in settings.RADARS.keys():
+#                 if pathway == "demo":
+#                     continue
+#                 items = []
+#                 for _ in range(random.randint(1, 3)):
+#                     sweep_time += datetime.timedelta(seconds=300)
+#                     time_string = sweep_time.strftime(r"%Y%m%d-%H%M%S")
+#                     if sweep_day != sweep_time.day:
+#                         sweep_day = sweep_time.day
+#                         hourly_count = [0] * 24
+#                     if tic % block == 0:
+#                         scan = scans[int(tic / block) % len(scans)]
+#                         items.append(f"{time_string}-{scan}")
+#                         hourly_count[sweep_time.hour] += 1
+#                     tic += 1
+#                 data = {"pathway": pathway, "items": items, "hoursActive": hourly_count, "time": sweep_time.isoformat()}
+#                 relay_event(data)
+#             for _ in range(50):
+#                 if not self.wantActive:
+#                     break
+#                 time.sleep(0.1)
 
-        logger.info(f"{myname} Stopped")
+#         logger.info(f"{myname} Stopped")
 
-    def start(self):
-        if settings.SIMULATE:
-            self.thread = threading.Thread(target=self._simulate)
-        else:
-            self.thread = threading.Thread(target=self._monitor, args=(0.42,), daemon=True)
-        self.thread.start()
+#     def start(self):
+#         if settings.SIMULATE:
+#             self.thread = threading.Thread(target=self._simulate)
+#         else:
+#             self.thread = threading.Thread(target=self._monitor, args=(0.42,), daemon=True)
+#         self.thread.start()
 
-    def stop(self):
-        self.wantActive = False
+#     def stop(self):
+#         self.wantActive = False

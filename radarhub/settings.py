@@ -7,11 +7,9 @@ import glob
 import json
 
 from pathlib import Path
-
-from common.cosmetics import colored_variables
 from common.util import load_env_var, str_to_bool_permissive, hash_files, get_webpack_entries
 
-VERBOSE = 1
+VERBOSE = 2
 SIMULATE = False
 
 # SECURITY WARNING    SECURITY WARNING    SECURITY WARNING    SECURITY WARNING
@@ -30,8 +28,8 @@ if DEBUG:
 if not DEBUG:
     SIMULATE = False
 
-# Disable Python random has seed
-os.environ["PYTHONHASHSEED"] = "0"
+# Disable Python random hash seed
+os.environ["PYTHONHASHSEED"] = "520"
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -116,19 +114,6 @@ WSGI_APPLICATION = "radarhub.wsgi.application"
 # If both environmental variables and user settings are provided,
 # user settings will override environment variables.
 
-PG_NAME = load_env_var("RH_DATABASE_NAME", "radarhub")
-PG_HOST = load_env_var("RH_DATABASE_HOST", "localhost")
-PG_PORT = load_env_var("RH_DATABASE_PORT", "5432")
-PG_USER = load_env_var("RH_DATABASE_USER", "")
-PG_PASS = load_env_var("RH_DATABASE_PASS", "")
-
-user_database_settings = user_settings.get("database", {})
-PG_NAME = user_database_settings.get("name", PG_NAME)
-PG_HOST = user_database_settings.get("host", PG_HOST)
-PG_PORT = user_database_settings.get("port", PG_PORT)
-PG_USER = user_database_settings.get("user", PG_USER)
-PG_PASS = user_database_settings.get("pass", PG_PASS)
-
 if USE_SQLITE:
     DATABASES = {
         "default": {
@@ -137,6 +122,12 @@ if USE_SQLITE:
         }
     }
 else:
+    PG_NAME = load_env_var("RH_DATABASE_NAME", "radarhub")
+    PG_HOST = load_env_var("RH_DATABASE_HOST", "localhost")
+    PG_PORT = load_env_var("RH_DATABASE_PORT", "5432")
+    PG_USER = load_env_var("RH_DATABASE_USER", "")
+    PG_PASS = load_env_var("RH_DATABASE_PASS", "")
+
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
@@ -147,6 +138,7 @@ else:
             "PASSWORD": PG_PASS,
         }
     }
+
     if not PG_USER or not PG_PASS:
         print("WARNING: Database user or password not set.")
 
@@ -194,7 +186,13 @@ CHANNEL_LAYERS = {
     "default": {
         "BACKEND": "channels_redis.core.RedisChannelLayer",
         "CONFIG": {
-            "hosts": [os.environ.get("RH_REDIS_HOSTPORT", ("127.0.0.1", 6379))],
+            "hosts": [
+                {
+                    "address": os.environ.get("RH_REDIS_HOSTPORT", "redis://127.0.0.1:6379/0"),
+                    "socket_timeout": None,
+                    "db": 0,
+                }
+            ],
             "capacity": 1000,
             "channel_capacity": {
                 "http.request": 200,
@@ -204,13 +202,10 @@ CHANNEL_LAYERS = {
     }
 }
 
-# Software version & branch
-#
-# Extract from frontend/package.json
+# Software version from frontend/package.json
 
 file = FRONTEND_DIR / "package.json"
 VERSION = json.load(open(file)).get("version", "0.0.0") if os.path.exists(file) else "0.0.0"
-# BRANCH = os.popen("git rev-parse --abbrev-ref HEAD").read().strip()
 
 # Radar Collection
 #
@@ -231,7 +226,10 @@ FIFO = user_settings.get("fifo", {"pipe", "/tmp/radarhub.fifo"})
 #
 # DATASHOP = "", "localhost" or another IP address, e.g., "10.197.14.52"
 
-DATASHOP = user_settings.get("datashop", os.environ.get("RH_DATASHOP_HOST", ""))
+DATASHOP = user_settings.get("datashop", "")
+if not DATASHOP:
+    if os.environ.get("RH_DATASHOP_HOST") and os.environ.get("RH_DATASHOP_PORT"):
+        DATASHOP = f"{os.environ.get('RH_DATASHOP_HOST')}:{os.environ.get('RH_DATASHOP_PORT')}"
 
 
 # Prevent HttpResponse 301 for permanent forwards
@@ -257,7 +255,10 @@ LOGGING = {
 
 #
 
-CSRF_TRUSTED_ORIGINS = user_settings.get("csrf_trusted_origins", ["https://radarhub.arrc.ou.edu"])
+CSRF_TRUSTED_ORIGINS = [
+    f"https://{user_settings.get('host', 'radarhub.arrc.ou.edu')}",
+    f"https://localhost",
+]
 
 LOGIN_REDIRECT_URL = "/"
 
@@ -316,12 +317,3 @@ CODE_HASH = hash_files(glob.glob(str(FRONTEND_DIR / "src/components/*.js*")))
 # Webpack entries
 
 ENTRIES = get_webpack_entries(str(FRONTEND_DIR / "webpack.config.js"))
-
-# Some some settings
-
-if VERBOSE > 1 and DEBUG:
-    print(colored_variables(BASE_DIR, CONFIG_DIR, FRONTEND_DIR, LOG_DIR, sep="\n"))
-    if "database" in user_settings:
-        print(colored_variables(user_settings["database"]["user"], user_settings["database"]["pass"], sep="\n"))
-    print(colored_variables(CSS_HASH, CODE_HASH, ENTRIES, sep="\n"))
-    print(colored_variables(CHANNEL_LAYERS))

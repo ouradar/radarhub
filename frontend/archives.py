@@ -13,6 +13,8 @@ from django.conf import settings
 from django.http import HttpRequest, HttpResponse, Http404, HttpResponseForbidden
 from django.views.decorators.cache import never_cache
 
+from functools import lru_cache
+
 from .models import Day, Sweep
 from common import colorize, colored_variables, is_valid_time, get_client_ip
 
@@ -294,7 +296,7 @@ def table(request: HttpRequest | str, pathway: str, day_hour: str):
     source_string - the source of the sweep, e.g., PX-20230616-020024-E2.6-Z
 """
 
-
+@lru_cache(maxsize=32)
 def load_display_data_by_source_string(source_string: str):
     if settings.SIMULATE:
         sweep = Sweep.dummy_data(source_string, u8=True)
@@ -461,16 +463,14 @@ def _years(prefix: str):
 
 """
     pathway - Input pathway name, e.g., px1000, raxpol, etc.
-    scan - The 4-th component of filename describing the scan, e.g., E4.0, A120.0, etc.
-    symbol - The symbol of a product, e.g., Z, V, W, etc.
 """
 
 
 @never_cache
-def catchup(request: HttpRequest | str, pathway: str, scan: str = "E4.0", symbol: str = "Z"):
+def catchup(request: HttpRequest | str, pathway: str):
     if settings.VERBOSE > 1:
         myname = colorize("archive.catchup()", "green")
-        logger.debug(f"{myname}   {colored_variables(pathway, scan, symbol)}")
+        logger.debug(f"{myname}   {colored_variables(pathway)}")
     if is_dirty_request(request):
         return not_allowed_request
     if pathway == "undefined" or pathway not in settings.RADARS:
@@ -490,8 +490,12 @@ def catchup(request: HttpRequest | str, pathway: str, scan: str = "E4.0", symbol
             "latestScan": "",
         }
     else:
+        scan = settings.RADARS[pathway].get("summary", "E4.0")
+        symbol = settings.RADARS[pathway].get("symbol", "Z")
         date_time_string = f"{ymd}-{hour:02d}00"
-        add = _table_block(prefix, f"{date_time_string}-{symbol}")
+        add = _table_block(prefix, f"{date_time_string}")
+        if settings.VERBOSE > 1:
+            logger.info(f"{myname}   {colored_variables(prefix, date_time_string, scan, symbol)}")
         data = {
             "dateTimeString": date_time_string,
             "dayISOString": f"{ymd[0:4]}/{ymd[4:6]}/{ymd[6:8]}Z",
@@ -499,6 +503,8 @@ def catchup(request: HttpRequest | str, pathway: str, scan: str = "E4.0", symbol
             "yearsActive": _years(prefix),
             "hoursActive": _count(prefix, ymd),
             "hour": hour,
+            "scan": scan,
+            "symbol": symbol,
             "latestScan": _latest_scan(prefix, scan),
         }
         data = {**data, **add}

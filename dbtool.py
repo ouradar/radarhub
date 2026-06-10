@@ -769,10 +769,10 @@ def show_visitor_log(markdown=False, show_city=False, recent=0):
     | 174.109.29.230  |    1,413,313,725 |      281,190,422 |    14,658 |  Windows 10 / Chrome | 2022/07/22 | North Carolina, United States  |
     """
     print(
-        "| IP Address      |      Payload (B) |    Bandwidth (B) |     Count |              OS / Browser | Last Visit | Location                         |"
+        "| IP Address      |      Payload (B) |    Bandwidth (B) |     Count |              OS / Browser | Last Visit | Location                             |"
     )
     print(
-        "| --------------- | ---------------- | ---------------- | --------- | ------------------------- | ---------- | -------------------------------- |"
+        "| --------------- | ---------------- | ---------------- | --------- | ------------------------- | ---------- | ---------------------------------------- |"
     )
 
     def show_visitor(visitor, markdown):
@@ -785,7 +785,7 @@ def show_visitor_log(markdown=False, show_city=False, recent=0):
             )
         else:
             print(
-                f"| {visitor.ip:15} | {visitor.payload:16,} | {visitor.bandwidth:16,} | {visitor.count:9,} | {agent:>25} | {date_string} | {origin:32} |"
+                f"| {visitor.ip:15} | {visitor.payload:16,} | {visitor.bandwidth:16,} | {visitor.count:9,} | {agent:>25} | {date_string} | {origin:40} |"
             )
 
     visitors = Visitor.objects.order_by("-last_visited")

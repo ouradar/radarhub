@@ -21,15 +21,6 @@
     {% else %}
       <div class="spacer50"></div>
     {% endif %}
-    {% if user.is_authenticated %}
-      <p>Signed in as {{ user.email }}</p>
-      <form action="/accounts/signout/?next=/" method="post">
-        {% csrf_token %}
-        <button class="link subtle" type="submit">Sign Out</button>
-      </form>
-    {% else %}
-      <p><a class="link subtle" href="/control/{{control}}/">Control</a></p>
-    {% endif %}
     <div class="footer">
       <div id="versionTag">
         Version {{version}}{% if branch == "beta" %}b{% endif %} <div class="lite">({{code}})</div>

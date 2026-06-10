@@ -10,20 +10,11 @@ from common import colorize, colored_variables, get_client_ip
 from .archives import location
 
 logger = logging.getLogger("frontend")
-pathways_to_exclude = ["demo"]
+pathways_to_exclude = ["demo", "radarkit"]
 
-# default_pathway = list(settings.RADARS.keys())[0]
 default_pathway = [p for p in settings.RADARS.keys() if p not in pathways_to_exclude][0]
 
-if settings.DEBUG:
-    show = (
-        f"{colored_variables(settings.CODE_HASH)}\n"
-        + f"{colored_variables(settings.CSS_HASH)}\n"
-        + f"{colored_variables(settings.VERSION)}\n"
-        + f"{colored_variables(settings.ENTRIES)}\n"
-        + f"{colored_variables(default_pathway)}\n"
-    )
-    logger.debug(show)
+logger.debug(colored_variables(default_pathway))
 
 #
 
