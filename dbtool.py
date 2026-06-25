@@ -221,11 +221,11 @@ def xz_folder(folder, **kwargs):
             logger.error(f"Error. Unable to determine Day entry for {folder}")
             return
 
-    if quick_insert and d:
+    if quick_insert and d and isinstance(d.count, int):
         show = colorize(" WARNING ", "warning")
-        logger.warning(
-            f"{show} There {'are' if d.count > 1 else 'is'} {d.count:,d} existing entr{'ies' if d.count > 1 else 'y'}."
-        )
+        areis = "are" if d.count > 1 else "is"
+        entries = "entries" if d.count > 1 else "entry"
+        logger.warning(f"{show} There {areis} {d.count:,d} existing {entries}.")
         logger.warning(f"{show} Quick insert will result in duplicates. Try normal insert instead.")
         if ask:
             ans = input("Do you still want to continue (y/[n])? ")
@@ -759,7 +759,7 @@ def show_sweep_summary(source, markdown=False):
         logger.info(f"{myname} No entry found for {source}")
 
 
-def show_visitor_log(markdown=False, show_city=False, recent=0):
+def show_visitor_log(markdown=False, show_city=False, recent=7):
     """Shows visitor summary, something like:
 
     | IP Address      |      Payload (B) |    Bandwidth (B) |     Count |         OS / Browser | Last Visit | Location                       |
@@ -768,12 +768,17 @@ def show_visitor_log(markdown=False, show_city=False, recent=0):
     | 186.221.73.23   |    1,380,023,303 |      151,369,900 |     3,797 |       Linux / Chrome | 2022/07/22 | Goiás, Brazil                  |
     | 174.109.29.230  |    1,413,313,725 |      281,190,422 |    14,658 |  Windows 10 / Chrome | 2022/07/22 | North Carolina, United States  |
     """
-    print(
-        "| IP Address      |      Payload (B) |    Bandwidth (B) |     Count |              OS / Browser | Last Visit | Location                             |"
-    )
-    print(
-        "| --------------- | ---------------- | ---------------- | --------- | ------------------------- | ---------- | ---------------------------------------- |"
-    )
+    if markdown:
+        print("| IP Address | Payload (B) | Bandwidth (B) | Count | OS / Browser | Last Visit | Location |")
+        print("| --- | --- | --- | --- | --- | --- | --- |")
+    else:
+        if recent:
+            print(f"Showing visitors in the last {recent} day{'s' if recent != 1 else ''}")
+        print(textwrap.dedent("""\
+            | --------------- | ---------------- | ---------------- | --------- | ------------------------- | ---------- | ---------------------------------------- |
+            | IP Address      |      Payload (B) |    Bandwidth (B) |     Count |              OS / Browser | Last Visit | Location                                 |
+            | --------------- | ---------------- | ---------------- | --------- | ------------------------- | ---------- | ---------------------------------------- |\
+            """))
 
     def show_visitor(visitor, markdown):
         agent = logparse.get_user_agent_string(visitor.user_agent, width=25)
@@ -808,16 +813,14 @@ def update_visitors(verbose=0, file="/var/log/nginx/access.log"):
     visitors = {}
     uu = re.compile(r"(/data/load|/data/list)")
 
-    lines = logparse.readlines(file)
-    if lines is None:
-        print("ERROR. Unable to continue.")
+    lines = list(logparse.iterlines(file))
     while file and len(lines) == 0:
-        logger.info(f"File {file} is empty")
+        logger.info(f"{myname} File {file} is empty")
         file = logparse.find_previous_log(file)
         if file is None:
             logger.error("ERROR. Unable to continue.")
             return
-        lines = logparse.readlines(file)
+        lines = list(logparse.iterlines(file))
 
     logger.info(f"Processing {file} ... total lines = {len(lines):,d}")
 
@@ -851,7 +854,7 @@ def update_visitors(verbose=0, file="/var/log/nginx/access.log"):
                     logger.info("Whew. Nothing happend.")
                     return
             while file:
-                front = logparse.readlines(file)
+                front = list(logparse.iterlines(file))
                 lines = [*front, *lines]
                 logger.info(f"Rolling back to {file} ... total lines -> {len(lines):,d}")
                 parser.decode(lines[0])
@@ -953,8 +956,7 @@ def main():
     parser = argparse.ArgumentParser(
         prog=__prog__,
         formatter_class=argparse.RawTextHelpFormatter,
-        description=textwrap.dedent(
-            f"""\
+        description=textwrap.dedent(f"""\
         Database Tool
 
         Examples:
@@ -983,23 +985,23 @@ def main():
             {__prog__} --check-path /mnt/data/RaXPol/2022/202206*
             {__prog__} --prune /mnt/data/PX1000/2025/20250217
             {__prog__} -u
-        """
-        ),
+            {__prog__} -u /var/log/nginx/access.log
+            {__prog__} -V
+            {__prog__} -V --recent 14
+        """),
         epilog="Copyright (c) 2021-2022 Boonleng Cheong",
     )
     parser.add_argument(
         "source",
         type=str,
         nargs="*",
-        help=textwrap.dedent(
-            """\
+        help=textwrap.dedent("""\
              source(s) to process, which can be one of the following:
               - file entry (e.g., PX-20220223-192249-E16.0) for --show-sweep
               - path (e.g., /mnt/data/PX1000/2022/20220223) for -c, -i, -I, or -f
               - prefix + day (e.g., RAXPOL-20220225)
               - day (e.g., 20220223) for -c, -d
-             """
-        ),
+             """),
     )
     parser.add_argument("--all", action="store_true", help="sets to use all for --visitor")
     parser.add_argument("-b", dest="hour", default=0, type=int, help="sets beginning hour of the day to catalog")
@@ -1039,16 +1041,12 @@ def main():
 
     if args.check_day:
         if len(args.source) == 0:
-            print(
-                textwrap.dedent(
-                    f"""
+            print(textwrap.dedent(f"""
                 -c needs a source, e.g.,
 
                 { __prog__} -c 20220223
                 { __prog__} -c RK-202202*
-            """
-                )
-            )
+            """))
             return
         for day in args.source:
             if args.build_day:
@@ -1056,61 +1054,45 @@ def main():
             check_day(day, **vars(args))
     elif args.check_sweep:
         if len(args.source) == 0:
-            print(
-                textwrap.dedent(
-                    f"""
+            print(textwrap.dedent(f"""
                 -C needs a source, e.g.,
 
                 { __prog__} -C RAXPOL-20211006
-            """
-                )
-            )
+            """))
             return
         for source in args.source:
             check_source(source, remove=args.remove)
     elif args.build_day:
         if len(args.source) == 0:
-            print(
-                textwrap.dedent(
-                    f"""
+            print(textwrap.dedent(f"""
                 -d needs a source, e.g.,
 
                 { __prog__} -d 20130520
                 { __prog__} -d PX-20220224
                 { __prog__} -d /mnt/data/PX1000/2022/20220224
-            """
-                )
-            )
+            """))
             return
         for day in args.source:
             build_day(day, bgor=True)
     elif args.find_duplicates:
         if len(args.source) == 0:
-            print(
-                textwrap.dedent(
-                    f"""
+            print(textwrap.dedent(f"""
                 -f needs a source with prefix, e.g.,
 
                 { __prog__} -f PX-20220223
                 { __prog__} -b /mnt/data/PX1000/2022/20220223
-            """
-                )
-            )
+            """))
             return
         logger.info("Finding duplicates ...")
         for folder in args.source:
             find_duplicates(folder, remove=args.remove)
     elif args.insert:
         if len(args.source) == 0:
-            print(
-                textwrap.dedent(
-                    f"""
+            print(textwrap.dedent(f"""
                 -i needs at least a source folder, e.g.,
 
                 { __prog__} -i /mnt/data/PX1000/2022/20220223
-            """
-                )
-            )
+            """))
             return
         logger.info("Inserting folder(s) with .txz / .tar.xz archives")
         for folder in args.source:
@@ -1120,15 +1102,11 @@ def main():
             xz_folder(folder, **vars(args))
     elif args.quick_insert:
         if len(args.source) == 0:
-            print(
-                textwrap.dedent(
-                    f"""
+            print(textwrap.dedent(f"""
                 -I needs a source folder, e.g.,
 
                 { __prog__} -I /mnt/data/PX1000/2022/20220223
-            """
-                )
-            )
+            """))
             return
         logger.info("Quick inserting folder(s) with .txz / .tar.xz archives")
         for folder in args.source:
@@ -1162,7 +1140,6 @@ def main():
         params = params_from_source("RAXPOL-202202*")
         pp.pprint(params)
     elif args.update:
-        print(args.source)
         if not args.source:
             update_visitors(verbose=0 if args.quiet else args.verbose)
         else:

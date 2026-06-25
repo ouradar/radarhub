@@ -27,7 +27,6 @@ import numpy as np
 
 from enums import RadarHubType
 
-
 sys.path.append("../")
 from common import colorize, colored_variables
 
@@ -632,15 +631,13 @@ def main():
     parser = argparse.ArgumentParser(
         prog="dgen",
         formatter_class=argparse.RawTextHelpFormatter,
-        description=textwrap.dedent(
-            """\
+        description=textwrap.dedent("""\
         Data Generator in Python
 
         Examples:
             dgen -n nancy radarhub.arrc.ou.edu:443
             dgen -v -n bumblebee radarhub.arrc.ou.edu:443
-        """
-        ),
+        """),
     )
     parser.add_argument(
         "-n",

@@ -1,3 +1,5 @@
+# This is a reduced docker-compose file for the backend only. Refer to docker-compose.full.yml for the
+# complete setup with frontend and database services.
 services:
   fifo2db:
     build:
@@ -45,27 +47,17 @@ services:
     image: postgres:18
     pull_policy: if_not_present
     restart: unless-stopped
-    # Recommended by postgres image documentation
-    # See: https://hub.docker.com/_/postgres/
     shm_size: 128mb
     environment:
       - POSTGRES_DB_FILE=/run/secrets/database_name
       - POSTGRES_USER_FILE=/run/secrets/database_user
       - POSTGRES_PASSWORD_FILE=/run/secrets/database_pass
-    # See `PGDATA` at https://hub.docker.com/_/postgres/
     volumes:
       - db-data:/var/lib/postgresql
-    # Use secrets to avoid situations where sensitive info leaks through container environment variables.
     secrets:
       - database_name
       - database_user
       - database_pass
-    # We need to make sure the database is up and ready before we all our application to start.
-    # This healthcheck ensures the database is online and ready to service our requests.
-    # See,
-    # https://docs.docker.com/reference/compose-file/services/#healthcheck
-    # https://docs.docker.com/reference/dockerfile/#healthcheck
-    # https://stackoverflow.com/a/78603097/13542651
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -d `cat $$POSTGRES_DB_FILE` -U `cat $$POSTGRES_USER_FILE` || exit 1"]
       interval: 30s
@@ -73,23 +65,6 @@ services:
       retries: 5
       start_period: 80s
       start_interval: 5s
-  # ldm:
-  #   build:
-  #     context: .
-  #     target: ldm
-  #   image: ldm
-  #   pull_policy: if_not_present
-  #   restart: no
-  #   ports:
-  #     - "${RH_LDM_PORT}:388"
-  #   volumes:
-  #     - fifo-data:/mnt
-  #     - ldm-data:/home/ldm/var
-  #     - ${RH_DATASHOP_DATA}:/mnt/data
-  #     - ${RH_LDM_ETC}:/home/ldm/etc
-# Using default options for volumes creates a local volume under the
-# "/var/lib/docker/volumes" directory on the host machine to persist data.
-# See, https://docs.docker.com/reference/compose-file/volumes/
 volumes:
   db-data:
   ldm-data:
@@ -102,25 +77,6 @@ configs:
     file: ./docker/nginx.conf
   rh-web-nginx-radarhub.conf:
     file: ./docker/nginx-radarhub.conf
-  # This config file preconfigures PG Admin to know about the "db" Postgres service.
-  # pg-admin-servers.json:
-  #   content: |
-  #     {
-  #       "Servers": {
-  #         "1": {
-  #           "Name": "RadarHub",
-  #           "Group": "Servers",
-  #           "Port": 5432,
-  #           "Username": "${RH_DATABASE_USER}",
-  #           "Host": "${RH_DATABASE_HOST}",
-  #           "MaintenanceDB": "postgres",
-  #           "ConnectionParameters": {
-  #             "sslmode": "prefer",
-  #             "connect_timeout": 10
-  #           }
-  #         }
-  #       }
-  #     }
 secrets:
   django_secret:
     environment: "RH_DJANGO_SECRET"
