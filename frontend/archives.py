@@ -355,6 +355,7 @@ def load_display_data_by_source_string(source_string: str):
 """
     Load a sweep - returns a dictionary
 
+    request - the HTTP request object (or "django-test" for testing purposes)
     pathway - the radar pathway, e.g., px1000, raxpol, etc.
     locator - the locator of the sweep, e.g., 20230616-020024-E2.6-Z
 """

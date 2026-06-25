@@ -99,7 +99,7 @@ services:
       db:
         condition: service_healthy
         restart: true
-      # The RadarHub service runs database migrations on startup.
+      # The RadarHub service runs database migrations on startup if RH_DJANGO_INIT is set to true.
       # This services uses a database connection.
       # Therefore, this service should wait for RadarHub to be healthy before starting.
       frontend:

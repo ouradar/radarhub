@@ -1,0 +1,7 @@
+{
+  "secret": "django-insecure-5zk9_rg=98@@h+e6*iw63l9h*v_bo9+_xum)",
+  "radars": {
+    "px1000": { "name": "PX-1000", "prefix": "PX", "folder": "PX1000", "summary": "E4.0" },
+    "raxpol": { "name": "RaXPol", "prefix": "RAXPOL", "folder": "RaXPol", "summary": "E4.0" }
+  }
+}

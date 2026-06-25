@@ -1,10 +1,7 @@
+# This is a reduced docker-compose file for the frontend only. Refer to docker-compose.full.yml for the
+# complete setup with backend and database services.
 services:
-  # Put RadarHub service first, we care about this the most.
   frontend:
-    # The following three directives set up Compose to build the radarhub image on every launch.
-    # See the documentation for Compose build specification and pull policy:
-    # https://docs.docker.com/reference/compose-file/build/
-    # https://docs.docker.com/reference/compose-file/services/#pull_policy
     build:
       context: .
       target: radarhub_frontend
@@ -24,8 +21,6 @@ services:
       - RH_REDIS_HOSTPORT=${RH_REDIS_HOSTPORT}
       - RH_DATASHOP_HOST=${RH_DATASHOP_HOST}
       - DOCKER_APP=True
-    # volumes:
-    #   - ${RH_RADARHUB_DATA}:/mnt/data
     secrets:
       - django_secret
       - database_name
@@ -34,8 +29,6 @@ services:
     configs:
       - source: rh-settings.json
         target: /etc/radarhub/settings.json
-    # This healthcheck will be used by the frontend to wait to start until RadarHub is ready.
-    # This will avoid Nginx having to serve 500 errors when RadarHub is down on initialization.
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8000/ || exit 1"]
       interval: 60s
@@ -43,17 +36,9 @@ services:
       retries: 5
       start_period: 80s
       start_interval: 5s
-    # Using the longform of dependencies here because we need the database fully online to support RadarHub.
-    # See,
-    # https://docs.docker.com/reference/compose-file/services/#depends_on
     depends_on:
       redis:
         condition: service_started
-      # db:
-      #   # Wait for the health check to be good for the database (pg_isready).
-      #   condition: service_healthy
-      #   # Restart radar hub if the database service is updated.
-      #   restart: true
   backhaul:
     build:
       context: .
@@ -78,12 +63,6 @@ services:
     depends_on:
       redis:
         condition: service_started
-      # db:
-      #   condition: service_healthy
-      #   restart: true
-      # The RadarHub service runs database migrations on startup.
-      # This services uses a database connection.
-      # Therefore, this service should wait for RadarHub to be healthy before starting.
       frontend:
         condition: service_healthy
   redis:
