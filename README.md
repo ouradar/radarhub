@@ -318,6 +318,12 @@ The Dev Container environemnt uses the same container as the RadarHub service wh
 
 For the old instructions on setting up a machine to develop RadarHub without Docker Compose or Dev Containers, see [READMEDEV.md].
 
+[channels]: https://channels.readthedocs.io
+[django]: https://www.djangoproject.com
+[python]: https://www.python.org
+[react]: https://reactjs.org
+[visual studio code]: https://code.visualstudio.com
+
 [docker compose]: https://docs.docker.com/compose/
 [docker engine]: https://docs.docker.com/engine/install/
 [linux post-install]: https://docs.docker.com/engine/install/linux-postinstall/

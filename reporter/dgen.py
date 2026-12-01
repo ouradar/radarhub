@@ -133,7 +133,7 @@ class Reporter:
     def disconnect(self):
         self.connected = False
 
-    def run(self):
+    def run(self, single=True):
         k = 0
         f = 30
         s = 1 / f
@@ -200,30 +200,36 @@ class Reporter:
             #   rd: uint16, range delta in 0.1 km
             #   n: uint16, 0-65535, count
 
-            if j % 120 == 0:
-                # print("action.cls")
+            if single:
+                if j % 120 == 0:
+                    # print("action.cls")
+                    head = struct.pack("<bhhHHHHH", 0, 0, 0, 0, 0, 0, 0, 0)
+                    payload = RadarHubType.ClearScreen.to_bytes(1, "little") + head
+                    self.ws.send(payload)
+
+                # Here's just to simulate something
+                # ele = (j // 10) % 16384
+                ele = int(1.5 / 360 * 65536)
+                azs = int(((j % 120 + 300) % 360) / 360 * 65536)
+                aze = int(((j % 120 + 301) % 360) / 360 * 65536)
+                rs = 100
+                rd = 600
+                head = struct.pack("<bhhHHHHH", 0, ele, ele, azs, aze, rs, rd, N)
+                # Using NEXRAD level-2 data encoding
+                # Z in [-32.0    ... 95.5]             Zi = (Z) x 2 + 64
+                # V in [-16.0    ... 15.875]           Vi = (V) x 8 + 128
+                # W in [ -0.05   ... 12.7]             Wi = (W) x 20 + 1
+                # D in [-10.0    ... 15.5]             Di = (D) x 10 + 100
+                # P in [  -PI    ... PI*(N-1)/N]       Pi = (P) x 128 / M_PI + 129
+                # R in [  0.0    ... 1.079]
+                samples = (np.linspace(32, 200, N) + np.random.randint(-2, 3, size=N)).astype(np.uint8)
+                payload = RadarHubType.RadialZ.to_bytes(1, "little") + head + bytearray(samples)
+                self.ws.send(payload)
+            else:
+                # always clear screen for sweep-by-sweep mode
                 head = struct.pack("<bhhHHHHH", 0, 0, 0, 0, 0, 0, 0, 0)
                 payload = RadarHubType.ClearScreen.to_bytes(1, "little") + head
                 self.ws.send(payload)
-
-            # Here's just to simulate something
-            # ele = (j // 10) % 16384
-            ele = int(1.5 / 360 * 65536)
-            azs = int(((j % 120 + 300) % 360) / 360 * 65536)
-            aze = int(((j % 120 + 301) % 360) / 360 * 65536)
-            rs = 100
-            rd = 600
-            head = struct.pack("<bhhHHHHH", 0, ele, ele, azs, aze, rs, rd, N)
-            # Using NEXRAD level-2 data encoding
-            # Z in [-32.0    ... 95.5]             Zi = (Z) x 2 + 64
-            # V in [-16.0    ... 15.875]           Vi = (V) x 8 + 128
-            # W in [ -0.05   ... 12.7]             Wi = (W) x 20 + 1
-            # D in [-10.0    ... 15.5]             Di = (D) x 10 + 100
-            # P in [  -PI    ... PI*(N-1)/N]       Pi = (P) x 128 / M_PI + 129
-            # R in [  0.0    ... 1.079]
-            samples = (np.linspace(32, 200, N) + np.random.randint(-2, 3, size=N)).astype(np.uint8)
-            payload = RadarHubType.RadialZ.to_bytes(1, "little") + head + bytearray(samples)
-            self.ws.send(payload)
 
             # print(
             #     f"\r{j:03d} : EL {n2deg(ele):.2f}° / AZ {n2deg(aze):.2f}°   {samples[0]} {samples[1]} {samples[2]} ... {samples[-2]} {samples[-1]} ({len(samples)})",
