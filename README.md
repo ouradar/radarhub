@@ -1,7 +1,6 @@
 # RadarHub
 
-[![x][version-shield]][release-link]
-[![x][pipeline-shield]][pipeline-link]
+[![x][version-shield]][version-link]
 [![x][license-shield]][license-link]
 [![x][python-shield]][python-link]
 
@@ -332,10 +331,8 @@ For the old instructions on setting up a machine to develop RadarHub without Doc
 [readmedev.md]: ./READMEDEV.md
 
 <!-- Link Definitions -->
-[version-shield]: https://git.arrc.ou.edu/radar/radarhub/-/badges/release.svg
-[release-link]: https://git.arrc.ou.edu/radar/radarhub/-/releases
-[pipeline-shield]: https://git.arrc.ou.edu/radar/radarhub/badges/master/pipeline.svg
-[pipeline-link]: https://git.arrc.ou.edu/radar/radarhub/-/commits/master
+[version-shield]: https://img.shields.io/github/v/release/ouradar/radarhub
+[version-link]: https://github.com/ouradar/radarhub/releases
 [python-shield]: https://img.shields.io/badge/python-3.10+-ffd43b?logo=python&logoColor=fff
 [python-link]: https://www.python.org
 [license-shield]: https://img.shields.io/badge/license-CC_BY--SA_4.0-lightgrey
