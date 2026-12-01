@@ -194,14 +194,16 @@ def load_by_url(server="https://radarhub.arrc.ou.edu", pathway="px1000", locator
 
 
 def upload(source="/data/moment", **kwargs):
-    user = kwargs.get("user", "radarhub")
-    host = kwargs.get("host", "mop")
+    user = kwargs.get("user", None)
+    host = kwargs.get("host", None)
     target = kwargs.get("target", "/mnt/data")
     verbose = kwargs.get("verbose", 0)
     execute = not kwargs.get("no_go", False)
     user_host = f"{user}@{host}"
-    if verbose > 1:
-        print(f"user_host = {user_host}")
+    if isinstance(source, list):
+        source = source[0]
+    if verbose:
+        print(f"user = {user}   host = {host}   target = {target}   source = {source}")
     day_folders = sorted(glob.glob(os.path.join(source, "20*")))
 
     def is_valid_daytime(time_string):
@@ -212,6 +214,7 @@ def upload(source="/data/moment", **kwargs):
             return False
 
     for folder in day_folders:
+        t1 = time.time()
         yyyymmdd = os.path.basename(folder)
         if verbose > 1:
             print(f"folder = {folder} -> yyyymmdd = {yyyymmdd}")
@@ -230,12 +233,16 @@ def upload(source="/data/moment", **kwargs):
             print(f"ERROR: Invalid day folder {yyyymmdd}")
         yyyy = yyyymmdd[:4]
         source_pattern = f"{folder}/{prefix}-*xz"
-        target_pattern = f"{user_host}:{target}/{radar}/{yyyy}/{yyyymmdd}/_original/"
-        cmd = f'ssh {user_host} "mkdir -p {target}/{radar}/{yyyy}/{yyyymmdd}/_original/"'
+        if user and host:
+            target_pattern = f"{user_host}:{target}/{radar}/{yyyy}/{yyyymmdd}/_original/"
+            cmd = f'ssh {user_host} "mkdir -p {target}/{radar}/{yyyy}/{yyyymmdd}/_original/"'
+        else:
+            target_pattern = f"{target}/{radar}/{yyyy}/{yyyymmdd}/_original/"
+            cmd = f"mkdir -p {target}/{radar}/{yyyy}/{yyyymmdd}/_original/"
         if verbose > 1:
             print(cmd)
         os.popen(cmd)
-        cmd = f"rsync -an --size-only --stats {source_pattern} {target_pattern}"
+        cmd = f"rsync -avn --size-only --stats {source_pattern} {target_pattern}"
         if verbose:
             print(f"source = {source_pattern}")
             print(f"target = {target_pattern}")
@@ -254,7 +261,8 @@ def upload(source="/data/moment", **kwargs):
             print(f"count = {count:,} / {len(files):,}")
         if count == 0:
             print("No transfer necessary")
-            time.sleep(1)
+            t0 = time.time()
+            print(f"Elapsed: {t0 - t1:.2f} s")
             continue
         # cmd = f'ssh {user_host} "mkdir -p {target}/{radar}/{yyyy}/{yyyymmdd}/_original/"'
         # if verbose > 1:
@@ -272,6 +280,9 @@ def upload(source="/data/moment", **kwargs):
                 for line in lines:
                     print("   ", line)
             proc.close()
+        t0 = time.time()
+        print(f"Elapsed: {t0 - t1:.2f} s")
+        t1 = t0
 
 
 def fun(arg1="1", arg2="2"):
@@ -284,8 +295,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         prog=__prog__,
         formatter_class=argparse.RawTextHelpFormatter,
-        description=textwrap.dedent(
-            f"""\
+        description=textwrap.dedent(f"""\
         RadarHub Utility
 
            {__prog__} [VERB] [SOURCE ...]
@@ -296,16 +306,14 @@ if __name__ == "__main__":
             {__prog__} upload ~/Downloads/gdrive
             {__prog__} upload -v /Volumes/seagate1/peril-20230405
             {__prog__} test url px1000 20241223-12
-        """
-        ),
+        """),
         epilog="Copyright (c) Boonleng Cheong",
     )
     parser.add_argument(
         "verb",
         type=str,
         nargs=1,
-        help=textwrap.dedent(
-            f"""\
+        help=textwrap.dedent(f"""\
         Verb to execute:
 
         test url        Test loading data from browsing URLs, e.g.,
@@ -318,12 +326,17 @@ if __name__ == "__main__":
         test path       Test loading data from a local path
         test model      Test loading data from the database model
 
-        upload [SOURCE] Upload data in SOURCE to RadarHub, where
+        upload -u radarhub -H mop [SOURCE] Upload data in SOURCE to RadarHub, where
                         SOURCE is the folder that contains a bunch of day folders, i.e., YYYYMMDD
-        """
-        ),
+                        e.g.,
+                        {__prog__} upload -u radarhub -H mop -t /mnt/data /Volumes/SanDisk/data
+                        {__prog__} upload -t /Volumes/Data /Volumes/SanDisk/data
+        """),
     )
+    parser.add_argument("-H", dest="host", type=str, default=None, help="hostname for remote host")
     parser.add_argument("-n", dest="no_go", action="store_true", help="do not execute, just show the command")
+    parser.add_argument("-u", dest="user", type=str, default=None, help="username for remote host")
+    parser.add_argument("-t", dest="target", type=str, default="/Volumes/Data", help="target folder on remote host")
     parser.add_argument("-v", dest="verbose", default=0, action="count", help="increases verbosity")
     parser.add_argument(
         "--server",
@@ -342,9 +355,9 @@ if __name__ == "__main__":
         elif args.source[0] == "url":
             load_by_url(args.server, *args.source[1:])
     elif args.verb[0] == "upload":
-        for folder in args.source:
-            print(f"Uploading {folder} ...")
-            upload(source=folder, no_go=args.no_go, verbose=args.verbose)
+        print(f"Uploading ...")
+        # upload(source=folder, no_go=args.no_go, user="radarhub", host="mop", verbose=args.verbose)
+        upload(**args.__dict__)
     elif args.verb[0] == "fun":
         fun(*args.source)
 

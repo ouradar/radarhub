@@ -28,19 +28,19 @@ python-3.10.14:
   image: python:3.10.14
   <<: *python_common
 
-python-3.11.9:
-  tags:
-    - linux
-  stage: build
-  image: python:3.11.9
-  <<: *python_common
+# python-3.11.9:
+#   tags:
+#     - linux
+#   stage: build
+#   image: python:3.11.9
+#   <<: *python_common
 
-python-3.12.8:
-  tags:
-    - linux
-  stage: build
-  image: python:3.12.8
-  <<: *python_common
+# python-3.12.8:
+#   tags:
+#     - linux
+#   stage: build
+#   image: python:3.12.8
+#   <<: *python_common
 
 python-3.12.13:
   tags:
