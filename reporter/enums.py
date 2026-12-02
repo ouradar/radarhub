@@ -16,3 +16,9 @@ class RadarHubType(IntEnum):
     RadialD = 19
     RadialP = 20
     RadialR = 21
+    SweepZ = 32
+    SweepV = 33
+    SweepW = 34
+    SweepD = 35
+    SweepP = 36
+    SweepR = 37

@@ -61,6 +61,44 @@ const rayParser = new Parser()
     },
   });
 
+const sweepParser = new Parser()
+  .endianess("little")
+  .uint8("type")
+  .uint16("rs")
+  .uint16("rd")
+  .uint16("beams")
+  .uint16("gates")
+  .array("ei16s", {
+    type: "int16",
+    length: function () {
+      return this.beams;
+    },
+  })
+  .array("ei16e", {
+    type: "int16",
+    length: function () {
+      return this.beams;
+    },
+  })
+  .array("au16s", {
+    type: "uint16",
+    length: function () {
+      return this.beams;
+    },
+  })
+  .array("au16e", {
+    type: "uint16",
+    length: function () {
+      return this.beams;
+    },
+  })
+  .array("values", {
+    type: "uint8",
+    length: function () {
+      return this.beams * this.gates;
+    },
+  });
+
 self.onmessage = ({ data: { task, payload } }) => {
   if (task == "connect") {
     pathway = payload.pathway || "unspecified";
@@ -117,7 +155,7 @@ function connect(target, url) {
       // Control data in JSON
       const text = new TextDecoder().decode(e.data.slice(1));
       const dict = JSON.parse(text);
-      console.log("live.worker Control", dict);
+      console.log("live.worker: Control", dict);
       if (dict.pathway == pathway) {
         self.postMessage({
           type: "control",
@@ -215,6 +253,17 @@ function connect(target, url) {
         type: "ray",
         payload: payload,
       });
+    } else if (type >= enums.SweepZ && type <= enums.SweepR) {
+      // Display of a sweep of Z
+      const payload = sweepParser.parse(new Uint8Array(e.data));
+      payload.azimuths = new Float32Array(payload.beams);
+      payload.elevations = new Float32Array(payload.beams);
+      for (var k = 0; k < payload.beams; k++) {
+        payload.azimuths[k] = (payload.au16e[k] * 180.0) / 32768.0;
+        payload.elevations[k] = (payload.ei16e[k] * 180.0) / 32768.0;
+      }
+      console.log(`live.worker: Sweep of ${payload.beams} rays, ${payload.gates} gates`);
+      // ... to be continued
     } else if (type == enums.ClearScreen) {
       console.log("Clear screen command received");
       self.postMessage({

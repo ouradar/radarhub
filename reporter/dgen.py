@@ -117,7 +117,7 @@ class Reporter:
         self.ws = None
 
     def start(self):
-        self.rt = threading.Thread(target=self.run)
+        self.rt = threading.Thread(target=self.run, args=(False,))
         self.rt.start()
         url = f"{self.prot}://{self.host}/ws/radar/{self.name}/"
         self.ws = client(url, verbose=self.verbose)
@@ -141,14 +141,18 @@ class Reporter:
 
         a = 25000  # Signal amplitude in 16-bit ADU
         n = 1000  # Noise amplitude in 16-bit ADU
-        N = 500  # number of samples (current GUI capped at 512 samples)
-        t = np.arange(N, dtype=np.float32) / N
-        pulse = np.zeros((2 * N,), dtype=np.int16)
+        nr = 120  # Number of rays in a sweep
+        ng = 500  # Number of samples (current GUI capped at 512 samples)
+        rs = 100  # Range start in 0.1 km, e.g. 10 for 1 km
+        rd = 600  # Range delta in 0.1 m, e.g., 600 for 60 m
 
-        w = a * tukeywin(N)
+        t = np.arange(ng, dtype=np.float32) / ng
+        pulse = np.zeros((2 * ng,), dtype=np.int16)
 
-        mask = np.random.randint(0, a, size=5 * N, dtype=np.int16) % int(1.0 / 0.4) == 0
-        noise = np.random.randint(-n, n, size=5 * N, dtype=np.int16)
+        w = a * tukeywin(ng)
+
+        mask = np.random.randint(0, a, size=5 * ng, dtype=np.int16) % int(1.0 / 0.4) == 0
+        noise = np.random.randint(-n, n, size=5 * ng, dtype=np.int16)
         noise[mask] = np.random.randint(1, n, size=np.sum(mask), dtype=np.int16)
         noise[mask] = np.random.randint(0, n, size=np.sum(mask), dtype=np.int16) % noise[mask] - noise[mask] / 2
 
@@ -174,9 +178,9 @@ class Reporter:
                     )
                 ).astype(np.int16)
             else:
-                pulse = np.zeros((4 * N,), dtype=np.int16)
-            origin = np.random.randint(0, N)
-            pulse += noise[origin : origin + 4 * N]
+                pulse = np.zeros((4 * ng,), dtype=np.int16)
+            origin = np.random.randint(0, ng)
+            pulse += noise[origin : origin + 4 * ng]
             payload = RadarHubType.Scope.to_bytes(1, "little") + bytearray(pulse)
             self.ws.send(payload)
 
@@ -188,18 +192,6 @@ class Reporter:
                 payload = RadarHubType.Health.to_bytes(1, "little") + bytes(healthStrings[k], "utf-8")
                 self.ws.send(payload)
 
-            # Ray
-            #
-            # Header - a struct with
-            #   j: uint8, some kind of counter
-            #   els: int16, -32768-32767, start elevation (-180.0 to 180.0 deg)
-            #   ele: int16, -32768-32767, end elevation (-180.0 to 180.0 deg)
-            #   azs: uint16, 0-65535, start azimuth (0 to 360.0 deg)
-            #   aze: uint16, 0-65535, end azimuth (0 to 360.0 deg)
-            #   rs: uint16, range start in 0.1 km, e.g. 10 for 1 km
-            #   rd: uint16, range delta in 0.1 km
-            #   n: uint16, 0-65535, count
-
             if single:
                 if j % 120 == 0:
                     # print("action.cls")
@@ -207,14 +199,24 @@ class Reporter:
                     payload = RadarHubType.ClearScreen.to_bytes(1, "little") + head
                     self.ws.send(payload)
 
+                # Ray
+                #
+                # Header - a struct with
+                #   j: uint8, some kind of counter
+                #   els: int16, -32768-32767, start elevation (-180.0 to 180.0 deg)
+                #   ele: int16, -32768-32767, end elevation (-180.0 to 180.0 deg)
+                #   azs: uint16, 0-65535, start azimuth (0 to 360.0 deg)
+                #   aze: uint16, 0-65535, end azimuth (0 to 360.0 deg)
+                #   rs: uint16, range start in 0.1 km, e.g. 10 for 1 km
+                #   rd: uint16, range delta in 0.1 m, e.g., 600 for 60 m
+                #   ng: uint16, 0-65535, number of gates (samples) in this ray
+
                 # Here's just to simulate something
                 # ele = (j // 10) % 16384
                 ele = int(1.5 / 360 * 65536)
                 azs = int(((j % 120 + 300) % 360) / 360 * 65536)
                 aze = int(((j % 120 + 301) % 360) / 360 * 65536)
-                rs = 100
-                rd = 600
-                head = struct.pack("<bhhHHHHH", 0, ele, ele, azs, aze, rs, rd, N)
+                head = struct.pack("<bhhHHHHH", 0, ele, ele, azs, aze, rs, rd, ng)
                 # Using NEXRAD level-2 data encoding
                 # Z in [-32.0    ... 95.5]             Zi = (Z) x 2 + 64
                 # V in [-16.0    ... 15.875]           Vi = (V) x 8 + 128
@@ -222,14 +224,47 @@ class Reporter:
                 # D in [-10.0    ... 15.5]             Di = (D) x 10 + 100
                 # P in [  -PI    ... PI*(N-1)/N]       Pi = (P) x 128 / M_PI + 129
                 # R in [  0.0    ... 1.079]
-                samples = (np.linspace(32, 200, N) + np.random.randint(-2, 3, size=N)).astype(np.uint8)
+                samples = (np.linspace(32, 200, ng) + np.random.randint(-2, 3, size=ng)).astype(np.uint8)
                 payload = RadarHubType.RadialZ.to_bytes(1, "little") + head + bytearray(samples)
                 self.ws.send(payload)
-            else:
+            elif j % 120 == 0:
                 # always clear screen for sweep-by-sweep mode
                 head = struct.pack("<bhhHHHHH", 0, 0, 0, 0, 0, 0, 0, 0)
                 payload = RadarHubType.ClearScreen.to_bytes(1, "little") + head
                 self.ws.send(payload)
+
+                # Sweep
+                #
+                # Header - a struct with
+                #   j: uint8, some kind of counter
+                #   rs: uint16, range start in 0.1 km, e.g. 10 for 1 km
+                #   rd: uint16, range delta in 0.1 m, e.g., 600 for 60 m
+                #   nr: uint16, 0-65535, number of rays
+                #   ng: uint16, 0-65535, number of gates (samples) in this ray
+
+                # put together a sweep of 120 rays
+                head = struct.pack("<bHHHH", 0, rs, rd, nr, ng)
+                els = np.ones((nr,), dtype=np.int16) * int(2 * (j // 120) / 360 * 65536)
+                ele = np.ones((nr,), dtype=np.int16) * int(2 * (j // 120) / 360 * 65536)
+                azs = np.array([int(((i + 300) % 360) / 360 * 65536) for i in range(nr)], dtype=np.uint16)
+                aze = np.array([int(((i + 301) % 360) / 360 * 65536) for i in range(nr)], dtype=np.uint16)
+                samples = []
+                for _ in range(nr):
+                    samples.append((np.linspace(32, 200, ng) + np.random.randint(-2, 3, size=ng)).astype(np.uint8))
+                samples = np.array(samples, dtype=np.uint8)
+                payload = (
+                    RadarHubType.SweepZ.to_bytes(1, "little")
+                    + head
+                    + els.tobytes()
+                    + ele.tobytes()
+                    + azs.tobytes()
+                    + aze.tobytes()
+                    + samples.tobytes()
+                )
+                self.ws.send(payload)
+                print(
+                    f"Sweep {j//120:03d} : EL {n2deg(ele[0]):.2f}° / AZ {n2deg(azs[0]):.2f}° ... {n2deg(azs[-1]):.2f}°   ({nr} rays)"
+                )
 
             # print(
             #     f"\r{j:03d} : EL {n2deg(ele):.2f}° / AZ {n2deg(aze):.2f}°   {samples[0]} {samples[1]} {samples[2]} ... {samples[-2]} {samples[-1]} ({len(samples)})",
