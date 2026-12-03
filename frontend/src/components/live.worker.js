@@ -65,36 +65,36 @@ const sweepParser = new Parser()
   .uint8("flag")
   .uint16le("rs")
   .uint16le("rd")
-  .uint16le("rays")
+  .uint16le("count")
   .uint16le("gates")
   .array("ei16s", {
     type: "int16le",
     length: function () {
-      return this.rays;
+      return this.count;
     },
   })
   .array("ei16e", {
     type: "int16le",
     length: function () {
-      return this.rays;
+      return this.count;
     },
   })
   .array("au16s", {
     type: "uint16le",
     length: function () {
-      return this.rays;
+      return this.count;
     },
   })
   .array("au16e", {
     type: "uint16le",
     length: function () {
-      return this.rays;
+      return this.count;
     },
   })
   .array("values", {
     type: "uint8",
     length: function () {
-      return this.rays * this.gates;
+      return this.count * this.gates;
     },
   });
 
@@ -248,21 +248,52 @@ function connect(target, url) {
         console.log(`Ray skip detected: delta = ${delta}`);
       }
       toc = payload.tic;
+      payload.showline = true;
       self.postMessage({
         type: "ray",
         payload: payload,
       });
     } else if (type >= enums.SweepZ && type <= enums.SweepR) {
       // Display of a sweep of Z
-      const payload = sweepParser.parse(new Uint8Array(e.data));
-      console.log(`live.worker: SweepZ  ${payload.rays} x ${payload.gates}`);
-      payload.azimuths = new Float32Array(payload.rays);
-      payload.elevations = new Float32Array(payload.rays);
-      for (var k = 0; k < payload.rays; k++) {
-        payload.azimuths[k] = (payload.au16e[k] * 180.0) / 32768.0;
-        payload.elevations[k] = (payload.ei16e[k] * 180.0) / 32768.0;
+      const sweep = sweepParser.parse(new Uint8Array(e.data));
+      console.log(`live.worker: SweepZ  ${sweep.count} x ${sweep.gates}`);
+      // Feed all the rays to the main thread for display
+      for (let k = 0; k < sweep.count; k++) {
+        const payload = {
+          type: sweep.type,
+          flag: sweep.flag,
+          rs: sweep.rs,
+          rd: sweep.rd,
+          count: sweep.gates,
+          azimuth: ((sweep.au16e[k] * 180.0) / 32768.0).toFixed(2),
+          elevation: ((sweep.ei16e[k] * 180.0) / 32768.0).toFixed(2),
+          viewNeedsClear: k == 0 ? true : false,
+          showline: false,
+        };
+        const tic = sweep.flag & 0xc0;
+        payload.tics = new Float32Array(4).fill(tic);
+        payload.toc = tic;
+        payload.values = sweep.values.slice(k * sweep.gates, (k + 1) * sweep.gates);
+        payload.showline = false;
+        let x, y, z;
+        const rs = payload.rs * 0.0001;
+        const re = (512 * (payload.rd * 0.0001)).toFixed(2);
+        const ei16s = sweep.ei16s[k];
+        const ei16e = sweep.ei16e[k];
+        const au16s = sweep.au16s[k];
+        const au16e = sweep.au16e[k];
+        payload.points = [];
+        [x, y, z] = unitVectorFromElevationAzimuthInShort(ei16s, au16s);
+        payload.points.push(rs * x, rs * y, rs * z);
+        payload.points.push(re * x, re * y, re * z);
+        [x, y, z] = unitVectorFromElevationAzimuthInShort(ei16e, au16e);
+        payload.points.push(rs * x, rs * y, rs * z);
+        payload.points.push(re * x, re * y, re * z);
+        self.postMessage({
+          type: "ray",
+          payload: payload,
+        });
       }
-      // ... to be continued
     } else if (type == enums.ClearScreen) {
       console.log("Clear screen command received");
       self.postMessage({

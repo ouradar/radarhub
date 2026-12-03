@@ -145,6 +145,7 @@ class Reporter:
         ng = 500  # Number of samples (current GUI capped at 512 samples)
         rs = 100  # Range start in 0.1 km, e.g. 10 for 1 km
         rd = 600  # Range delta in 0.1 m, e.g., 600 for 60 m
+        nj = 5
 
         t = np.arange(ng, dtype=np.float32) / ng
         pulse = np.zeros((2 * ng,), dtype=np.int16)
@@ -163,6 +164,7 @@ class Reporter:
             print(colorize("Busy run loop", "red"))
 
         j = 1
+
         while self.wantActive and self.ws:
             # Ascope
             #
@@ -210,9 +212,9 @@ class Reporter:
                 #   rs: uint16, range start in 0.1 km, e.g. 10 for 1 km
                 #   rd: uint16, range delta in 0.1 m, e.g., 600 for 60 m
                 #   ng: uint16, 0-65535, number of gates (samples) in this ray
+                #   values: an array of ng uint8 values, each in [0, 255], representing the sample values for this ray
 
                 # Here's just to simulate something
-                # ele = (j // 10) % 16384
                 ele = int(1.5 / 360 * 65536)
                 azs = int(((j % 120 + 300) % 360) / 360 * 65536)
                 aze = int(((j % 120 + 301) % 360) / 360 * 65536)
@@ -227,11 +229,11 @@ class Reporter:
                 samples = (np.linspace(32, 200, ng) + np.random.randint(-2, 3, size=ng)).astype(np.uint8)
                 payload = RadarHubType.RadialZ.to_bytes(1, "little") + head + bytearray(samples)
                 self.ws.send(payload)
-            elif j % 120 == 0:
+            elif j % nj == 0:
                 # always clear screen for sweep-by-sweep mode
-                head = struct.pack("<bhhHHHHH", 0, 0, 0, 0, 0, 0, 0, 0)
-                payload = RadarHubType.ClearScreen.to_bytes(1, "little") + head
-                self.ws.send(payload)
+                # head = struct.pack("<bhhHHHHH", 0, 0, 0, 0, 0, 0, 0, 0)
+                # payload = RadarHubType.ClearScreen.to_bytes(1, "little") + head
+                # self.ws.send(payload)
 
                 # Sweep
                 #
@@ -241,11 +243,12 @@ class Reporter:
                 #   rd: uint16, range delta in 0.1 m, e.g., 600 for 60 m
                 #   nr: uint16, 0-65535, number of rays
                 #   ng: uint16, 0-65535, number of gates (samples) in this ray
+                #   values: an array of nr * ng uint8 values, each in [0, 255], representing the sample values for each ray
 
                 # put together a sweep of 120 rays
                 head = struct.pack("<bHHHH", 0, rs, rd, nr, ng)
-                els = np.ones((nr,), dtype=np.int16) * int(2 * (j % 120) / 360 * 65536)
-                ele = np.ones((nr,), dtype=np.int16) * int(2 * (j % 120) / 360 * 65536)
+                els = np.ones((nr,), dtype=np.int16) * int(5 * (j // nj % 12) / 360 * 65536)
+                ele = np.ones((nr,), dtype=np.int16) * int(5 * (j // nj % 12) / 360 * 65536)
                 azs = np.array([int(((i + 300) % 360) / 360 * 65536) for i in range(nr)], dtype=np.uint16)
                 aze = np.array([int(((i + 301) % 360) / 360 * 65536) for i in range(nr)], dtype=np.uint16)
                 samples = []
@@ -263,7 +266,7 @@ class Reporter:
                 )
                 self.ws.send(payload)
                 print(
-                    f"Sweep {j//120:03d} : EL {n2deg(ele[0]):.2f}° / AZ {n2deg(azs[0]):.2f}° ... {n2deg(azs[-1]):.2f}°   ({nr} rays)  {len(payload)} B",
+                    f"Sweep {j//nj:03d} : EL {n2deg(ele[0]):4.1f}° / AZ {n2deg(azs[0]):.2f}° ... {n2deg(azs[-1]):.2f}°   ({nr} rays)  {len(payload):,d} B",
                 )
 
             # print(

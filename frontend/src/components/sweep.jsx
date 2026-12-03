@@ -371,9 +371,9 @@ class Sweep extends GLView {
     if (!this.assetsComplete) {
       this.initAssets();
     }
-    // Update data buffer: dequeue the rays from FIFO, up to 6 rays
+    // Update data buffer: dequeue the rays from FIFO, up to 180 rays
     let ray = null;
-    for (let k = 0; k < 6 && this.palette && this.props.fifo.hasData(); k++) {
+    for (let k = 0; k < 180 && this.palette && this.props.fifo.hasData(); k++) {
       ray = this.props.fifo.dequeue();
       if (ray.viewNeedsClear) {
         this.assets.data.subimage({
@@ -396,10 +396,14 @@ class Sweep extends GLView {
       this.assets.row = (this.assets.row + 1) % depth;
     }
     if (ray) {
-      this.assets.beam.subdata([
-        vec3.transformMat4([], ray.points.slice(6, 9), this.geometry.model),
-        vec3.transformMat4([], ray.points.slice(9, 12), this.geometry.model),
-      ]);
+      if (ray.showline) {
+        this.assets.beam.subdata([
+          vec3.transformMat4([], ray.points.slice(6, 9), this.geometry.model),
+          vec3.transformMat4([], ray.points.slice(9, 12), this.geometry.model),
+        ]);
+      } else {
+        this.assets.beam.subdata([0.0, 0.0, 1.0, 0.0, 0.0, 1.0]);
+      }
       this.assets.toc = ray.toc;
       this.setState({
         title: `EL ${ray.elevation}° / AZ ${ray.azimuth}°`,

@@ -72,7 +72,7 @@ class Live extends Ingest {
         this.data.t = new Float32Array(Array(payload.count).keys());
       }
     } else if (type == "ray") {
-      payload.viewNeedsClear = this.state.viewNeedsClear;
+      // payload.viewNeedsClear = this.state.viewNeedsClear;
       this.data.ray.enqueue(payload);
       this.data.ray2.enqueue(payload);
       this.state.viewNeedsClear = false;
