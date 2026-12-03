@@ -244,8 +244,8 @@ class Reporter:
 
                 # put together a sweep of 120 rays
                 head = struct.pack("<bHHHH", 0, rs, rd, nr, ng)
-                els = np.ones((nr,), dtype=np.int16) * int(2 * (j // 120) / 360 * 65536)
-                ele = np.ones((nr,), dtype=np.int16) * int(2 * (j // 120) / 360 * 65536)
+                els = np.ones((nr,), dtype=np.int16) * int(2 * (j % 120) / 360 * 65536)
+                ele = np.ones((nr,), dtype=np.int16) * int(2 * (j % 120) / 360 * 65536)
                 azs = np.array([int(((i + 300) % 360) / 360 * 65536) for i in range(nr)], dtype=np.uint16)
                 aze = np.array([int(((i + 301) % 360) / 360 * 65536) for i in range(nr)], dtype=np.uint16)
                 samples = []
@@ -263,7 +263,7 @@ class Reporter:
                 )
                 self.ws.send(payload)
                 print(
-                    f"Sweep {j//120:03d} : EL {n2deg(ele[0]):.2f}° / AZ {n2deg(azs[0]):.2f}° ... {n2deg(azs[-1]):.2f}°   ({nr} rays)"
+                    f"Sweep {j//120:03d} : EL {n2deg(ele[0]):.2f}° / AZ {n2deg(azs[0]):.2f}° ... {n2deg(azs[-1]):.2f}°   ({nr} rays)  {len(payload)} B",
                 )
 
             # print(
@@ -567,6 +567,10 @@ def handleMessage(ws, message):
         R.slice_index = min(20, R.slice_index + 1)
         reply = f"ACK {message}"
         controlsNeedUpdate = True
+    elif message.startswith("s"):
+        print(f"Received command: {message}")
+        reply = f"ACK {message}"
+        # Should eventually handle updated stream
     else:
         reply = f"NAK {message}"
     payload = RadarHubType.Response.to_bytes(1, "little") + bytes(reply, "utf-8")

@@ -46,6 +46,7 @@ export function App(props) {
   const isMobile = detectMob();
 
   let key = 0;
+  let timeout = null;
 
   const [, handleUpdate] = React.useReducer((x) => {
     // console.debug(`AppC.handleUpdate x = ${x}`);

@@ -48,6 +48,8 @@ import struct
 import threading
 import time
 
+import numpy as np
+
 from django.conf import settings
 
 from channels.layers import get_channel_layer
@@ -211,7 +213,7 @@ async def _runLoop(pathway):
             rc = 1
             # Check the sequence of the radial Z
             if payloadType == RadarHubType.RadialZ and len(payload) > 16:
-                tt, ei, ee, ai, ae, rs, rd, n = struct.unpack(f"<bhhHHHHH", payload[1:16])
+                tt, ei, ee, ai, ae, rs, rd, ng = struct.unpack(f"<bhhHHHHH", payload[1:16])
                 t0 = tt & 0b00111111
                 s0 = (tt & 0b11000000) >> 6
                 d = t0 - t1
@@ -225,13 +227,36 @@ async def _runLoop(pathway):
                     rs = rs * 0.1
                     rd = rd * 0.1
                     qs = payloadQueue.qsize()
-                    logger.info(
-                        f"{myname} {s0} d{d} E{ei:.1f}-{ee:.1f} A{ai:.1f}-{ae:.1f} r[{rs:.1f},{rd:.1f}] {n} q{qs}"
-                    )
+                    logger.info(f"{myname} {s0} d{d} E{ei:.1f}-{ee:.1f} A{ai:.1f}-{ae:.1f} r[{rs:d},{rd:d}] {ng} q{qs}")
+                t1 = t0
+                s1 = s0
+            elif payloadType == RadarHubType.SweepZ and len(payload) > 16:
+                tt, rs, rd, nr, ng = struct.unpack(f"<bHHHH", payload[1:10])
+                t0 = tt & 0b00111111
+                s0 = (tt & 0b11000000) >> 6
+                d = t0 - t1
+                qs = payloadQueue.qsize()
+                ei = np.frombuffer(payload[10 : 10 + nr * 2], dtype=np.int16)
+                ee = np.frombuffer(payload[10 + nr * 2 : 10 + nr * 4], dtype=np.int16)
+                ai = np.frombuffer(payload[10 + nr * 4 : 10 + nr * 6], dtype=np.uint16)
+                ae = np.frombuffer(payload[10 + nr * 6 : 10 + nr * 8], dtype=np.uint16)
+                ei = ei / 32768.0 * 180.0
+                ee = ee / 32768.0 * 180.0
+                ai = ai / 32768.0 * 180.0
+                ae = ae / 32768.0 * 180.0
+                logger.info(
+                    f"{myname} {s0} d{d} r[{rs:d}::{rd:d}]  {nr} x {ng}  q{qs} E[{ei[0]:.1f},{ee[-1]:.1f}] A[{ai[0]:.1f},{ae[-1]:.1f}]"
+                )
                 t1 = t0
                 s1 = s0
             # Keep the latest copy of Control, Health, or Scope as welcome message for others
-            if payloadType in [RadarHubType.Control, RadarHubType.Health, RadarHubType.Scope, RadarHubType.RadialZ]:
+            if payloadType in [
+                RadarHubType.Control,
+                RadarHubType.Health,
+                RadarHubType.Scope,
+                RadarHubType.RadialZ,
+                RadarHubType.SweepZ,
+            ]:
                 registry["welcome"][payloadType] = payload
         else:
             age = time.monotonic() - registry["updated"]

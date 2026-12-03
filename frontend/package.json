@@ -27,7 +27,7 @@
     "@mui/icons-material": "^6.5.0",
     "@mui/material": "^6.5.0",
     "@mui/x-date-pickers": "^7.29.4",
-    "binary-parser": "^2.3.0",
+    "binary-parser": "^3.0.0",
     "date-fns": "^4.1.0",
     "dayjs": "^1.11.20",
     "gl-matrix": "^3.4.4",
@@ -38,5 +38,8 @@
     "regl-stats-widget": "^0.0.1",
     "split.js": "^1.6.5",
     "stats-js": "^1.0.1"
+  },
+  "allowScripts": {
+    "node@23.11.1": true
   }
 }

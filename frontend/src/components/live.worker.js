@@ -44,16 +44,15 @@ let scope = {
 let toc = 0;
 
 const rayParser = new Parser()
-  .endianess("little")
   .uint8("type")
   .uint8("flag")
-  .int16("ei16s")
-  .int16("ei16e")
-  .uint16("au16s")
-  .uint16("au16e")
-  .uint16("rs")
-  .uint16("rd")
-  .uint16("count")
+  .int16le("ei16s")
+  .int16le("ei16e")
+  .uint16le("au16s")
+  .uint16le("au16e")
+  .uint16le("rs")
+  .uint16le("rd")
+  .uint16le("count")
   .array("values", {
     type: "uint8",
     length: function () {
@@ -62,40 +61,40 @@ const rayParser = new Parser()
   });
 
 const sweepParser = new Parser()
-  .endianess("little")
   .uint8("type")
-  .uint16("rs")
-  .uint16("rd")
-  .uint16("beams")
-  .uint16("gates")
+  .uint8("flag")
+  .uint16le("rs")
+  .uint16le("rd")
+  .uint16le("rays")
+  .uint16le("gates")
   .array("ei16s", {
-    type: "int16",
+    type: "int16le",
     length: function () {
-      return this.beams;
+      return this.rays;
     },
   })
   .array("ei16e", {
-    type: "int16",
+    type: "int16le",
     length: function () {
-      return this.beams;
+      return this.rays;
     },
   })
   .array("au16s", {
-    type: "uint16",
+    type: "uint16le",
     length: function () {
-      return this.beams;
+      return this.rays;
     },
   })
   .array("au16e", {
-    type: "uint16",
+    type: "uint16le",
     length: function () {
-      return this.beams;
+      return this.rays;
     },
   })
   .array("values", {
     type: "uint8",
     length: function () {
-      return this.beams * this.gates;
+      return this.rays * this.gates;
     },
   });
 
@@ -256,13 +255,13 @@ function connect(target, url) {
     } else if (type >= enums.SweepZ && type <= enums.SweepR) {
       // Display of a sweep of Z
       const payload = sweepParser.parse(new Uint8Array(e.data));
-      payload.azimuths = new Float32Array(payload.beams);
-      payload.elevations = new Float32Array(payload.beams);
-      for (var k = 0; k < payload.beams; k++) {
+      console.log(`live.worker: SweepZ  ${payload.rays} x ${payload.gates}`);
+      payload.azimuths = new Float32Array(payload.rays);
+      payload.elevations = new Float32Array(payload.rays);
+      for (var k = 0; k < payload.rays; k++) {
         payload.azimuths[k] = (payload.au16e[k] * 180.0) / 32768.0;
         payload.elevations[k] = (payload.ei16e[k] * 180.0) / 32768.0;
       }
-      console.log(`live.worker: Sweep of ${payload.beams} rays, ${payload.gates} gates`);
       // ... to be continued
     } else if (type == enums.ClearScreen) {
       console.log("Clear screen command received");
