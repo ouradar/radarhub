@@ -682,8 +682,9 @@ def main():
         Data Generator in Python
 
         Examples:
-            dgen -n nancy radarhub.arrc.ou.edu:443
-            dgen -v -n bumblebee radarhub.arrc.ou.edu:443
+            python dgen.py -n nancy radarhub.arrc.ou.edu:443
+            python dgen.py -v -n bumblebee radarhub.arrc.ou.edu:443
+            python dgen.py -v --sweep -n osiris
         """),
     )
     parser.add_argument(
