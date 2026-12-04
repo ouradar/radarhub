@@ -19,7 +19,7 @@ class Live extends Ingest {
     this.state = {
       ...this.state,
       liveUpdate: false,
-      viewNeedsClear: false,
+      sweepMode: false,
     };
     this.data = {
       ...this.data,
@@ -72,10 +72,15 @@ class Live extends Ingest {
         this.data.t = new Float32Array(Array(payload.count).keys());
       }
     } else if (type == "ray") {
-      payload.viewNeedsClear = this.state.viewNeedsClear;
+      if (payload.accumulate) {
+        this.data.ray.holdData();
+        this.data.ray2.holdData();
+      } else {
+        this.data.ray.releaseData();
+        this.data.ray2.releaseData();
+      }
       this.data.ray.enqueue(payload);
       this.data.ray2.enqueue(payload);
-      this.state.viewNeedsClear = false;
     } else if (type == "action") {
       if (payload == "cls") {
         this.clearView();
@@ -134,7 +139,26 @@ class Live extends Ingest {
   }
 
   clearView() {
-    this.state.viewNeedsClear = true;
+    const payload = {
+      type: 0,
+      flag: 0,
+      rs: 0,
+      rd: 0,
+      tic: 0,
+      toc: 0,
+      count: 1,
+      accumulate: false,
+      clearview: true,
+      showline: false,
+      elevation: null,
+      azimuth: null,
+      tics: new Float32Array(4).fill(0),
+      values: new Uint8Array(1).fill(0),
+      points: new Float32Array(12).fill(0),
+    };
+    this.data.ray.enqueue(payload);
+    this.data.ray2.enqueue(payload);
+    console.log(`%clive.clearView()%c`, nameStyle, "");
   }
 }
 
