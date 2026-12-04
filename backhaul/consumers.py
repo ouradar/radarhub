@@ -227,7 +227,9 @@ async def _runLoop(pathway):
                     rs = rs * 0.1
                     rd = rd * 0.1
                     qs = payloadQueue.qsize()
-                    logger.info(f"{myname} {s0} d{d} E{ei:.1f}-{ee:.1f} A{ai:.1f}-{ae:.1f} r[{rs:d},{rd:d}] {ng} q{qs}")
+                    logger.info(
+                        f"{myname} {s0} d{d} E{ei:.1f}-{ee:.1f} A{ai:.1f}-{ae:.1f} r[{rs:.1f},{rd:.1f}] {ng} q{qs}"
+                    )
                 t1 = t0
                 s1 = s0
             elif payloadType == RadarHubType.SweepZ and len(payload) > 16:
@@ -244,8 +246,10 @@ async def _runLoop(pathway):
                 ee = ee / 32768.0 * 180.0
                 ai = ai / 32768.0 * 180.0
                 ae = ae / 32768.0 * 180.0
+                rs = rs * 0.1
+                rd = rd * 0.1
                 logger.info(
-                    f"{myname} {s0} d{d} r[{rs:d}::{rd:d}]  {nr} x {ng}  q{qs} E[{ei[0]:.1f},{ee[-1]:.1f}] A[{ai[0]:.1f},{ae[-1]:.1f}]"
+                    f"{myname} {s0} d{d} r[{rs:.1f}::{rd:.1f}]  {nr} x {ng}  q{qs} E[{ei[0]:.1f},{ee[-1]:.1f}] A[{ai[0]:.1f},{ae[-1]:.1f}]"
                 )
                 t1 = t0
                 s1 = s0

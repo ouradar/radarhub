@@ -35,6 +35,7 @@ class FIFOBuffer {
     this.buffer = new Array(360);
     this.head = 0;
     this.tail = 0;
+    this.hold = false;
   }
 
   enqueue(element) {
@@ -57,6 +58,18 @@ class FIFOBuffer {
 
   hasData() {
     return this.tail !== this.head;
+  }
+
+  hasDataToRead() {
+    return this.tail !== this.head && !this.hold;
+  }
+
+  holdData() {
+    this.hold = true;
+  }
+
+  releaseData() {
+    this.hold = false;
   }
 
   size() {

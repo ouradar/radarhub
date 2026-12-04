@@ -14,7 +14,6 @@ import { mat4, vec3, quat } from "gl-matrix";
 import { GLView } from "./glview";
 import { Overlay } from "./overlay";
 import { Colorbar } from "./colorbar";
-import { Caption } from "./caption";
 import { Symbol } from "./symbol";
 import { Title } from "./title";
 //
@@ -24,7 +23,7 @@ import { Title } from "./title";
 //
 
 const depth = 361;
-const capacity = 512;
+const capacity = 1024;
 
 class Sweep extends GLView {
   constructor(props) {
@@ -373,14 +372,15 @@ class Sweep extends GLView {
     }
     // Update data buffer: dequeue the rays from FIFO, up to 180 rays
     let ray = null;
-    for (let k = 0; k < 180 && this.palette && this.props.fifo.hasData(); k++) {
+    for (let k = 0; k < 180 && this.palette && this.props.fifo.hasDataToRead(); k++) {
       ray = this.props.fifo.dequeue();
-      if (ray.viewNeedsClear) {
+      if (ray.clearview) {
         this.assets.data.subimage({
           width: capacity,
           height: depth,
           data: new Uint8Array(capacity * depth),
         });
+        this.assets.row = 0;
       }
       this.assets.points.subdata(ray.points, this.assets.row * Float32Array.BYTES_PER_ELEMENT * 12);
       this.assets.data.subimage(
@@ -405,9 +405,13 @@ class Sweep extends GLView {
         this.assets.beam.subdata([0.0, 0.0, 1.0, 0.0, 0.0, 1.0]);
       }
       this.assets.toc = ray.toc;
-      this.setState({
-        title: `EL ${ray.elevation}° / AZ ${ray.azimuth}°`,
-      });
+      if (ray.elevation !== null && ray.azimuth !== null) {
+        this.setState({title: `EL ${ray.elevation}° / AZ ${ray.azimuth}°`});
+      } else if (ray.elevation !== null) {
+        this.setState({title: `EL ${ray.elevation}°`});
+      } else if (ray.azimuth !== null) {
+        this.setState({title: `AZ ${ray.azimuth}°`});
+      }
     }
     if (
       this.geometry.needsUpdate ||

@@ -104,7 +104,7 @@ class Reporter:
     verbose = 0
     slice_index = 3
 
-    def __init__(self, name, host, ssl=False, verbose=0, control=2):
+    def __init__(self, name, host, ssl=False, verbose=0, control=2, sweepMode=False):
         self.name = name
         self.host = host
         self.prot = "wss" if ssl else "ws"
@@ -113,11 +113,12 @@ class Reporter:
         self.wantActive = True
         self.connected = False
         self.go = True
-        self.rate = 1.0
         self.ws = None
+        self.rate = 1.0
+        self.sweepMode = sweepMode
 
     def start(self):
-        self.rt = threading.Thread(target=self.run, args=(False,))
+        self.rt = threading.Thread(target=self.run, args=(self.sweepMode,))
         self.rt.start()
         url = f"{self.prot}://{self.host}/ws/radar/{self.name}/"
         self.ws = client(url, verbose=self.verbose)
@@ -133,16 +134,16 @@ class Reporter:
     def disconnect(self):
         self.connected = False
 
-    def run(self, single=True):
+    def run(self, sweepMode=True):
         k = 0
         f = 30
         s = 1 / f
         ht = int(0.5 / s)
 
-        a = 25000  # Signal amplitude in 16-bit ADU
-        n = 1000  # Noise amplitude in 16-bit ADU
+        ax = 25000  # Signal amplitude in 16-bit ADU
+        an = 1000  # Noise amplitude in 16-bit ADU
+        ng = 1000  # Number of samples (current GUI capped at 1024 samples)
         nr = 120  # Number of rays in a sweep
-        ng = 500  # Number of samples (current GUI capped at 512 samples)
         rs = 100  # Range start in 0.1 km, e.g. 10 for 1 km
         rd = 600  # Range delta in 0.1 m, e.g., 600 for 60 m
         nj = 5
@@ -150,12 +151,12 @@ class Reporter:
         t = np.arange(ng, dtype=np.float32) / ng
         pulse = np.zeros((2 * ng,), dtype=np.int16)
 
-        w = a * tukeywin(ng)
+        w = ax * tukeywin(ng)
 
-        mask = np.random.randint(0, a, size=5 * ng, dtype=np.int16) % int(1.0 / 0.4) == 0
-        noise = np.random.randint(-n, n, size=5 * ng, dtype=np.int16)
-        noise[mask] = np.random.randint(1, n, size=np.sum(mask), dtype=np.int16)
-        noise[mask] = np.random.randint(0, n, size=np.sum(mask), dtype=np.int16) % noise[mask] - noise[mask] / 2
+        mask = np.random.randint(0, ax, size=5 * ng, dtype=np.int16) % int(1.0 / 0.4) == 0
+        noise = np.random.randint(-an, an, size=5 * ng, dtype=np.int16)
+        noise[mask] = np.random.randint(1, an, size=np.sum(mask), dtype=np.int16)
+        noise[mask] = np.random.randint(0, an, size=np.sum(mask), dtype=np.int16) % noise[mask] - noise[mask] / 2
 
         while not self.connected and self.wantActive:
             time.sleep(0.1)
@@ -163,7 +164,7 @@ class Reporter:
         if self.verbose:
             print(colorize("Busy run loop", "red"))
 
-        j = 1
+        j = 0
 
         while self.wantActive and self.ws:
             # Ascope
@@ -194,46 +195,8 @@ class Reporter:
                 payload = RadarHubType.Health.to_bytes(1, "little") + bytes(healthStrings[k], "utf-8")
                 self.ws.send(payload)
 
-            if single:
-                if j % 120 == 0:
-                    # print("action.cls")
-                    head = struct.pack("<bhhHHHHH", 0, 0, 0, 0, 0, 0, 0, 0)
-                    payload = RadarHubType.ClearScreen.to_bytes(1, "little") + head
-                    self.ws.send(payload)
-
-                # Ray
-                #
-                # Header - a struct with
-                #   j: uint8, some kind of counter
-                #   els: int16, -32768-32767, start elevation (-180.0 to 180.0 deg)
-                #   ele: int16, -32768-32767, end elevation (-180.0 to 180.0 deg)
-                #   azs: uint16, 0-65535, start azimuth (0 to 360.0 deg)
-                #   aze: uint16, 0-65535, end azimuth (0 to 360.0 deg)
-                #   rs: uint16, range start in 0.1 km, e.g. 10 for 1 km
-                #   rd: uint16, range delta in 0.1 m, e.g., 600 for 60 m
-                #   ng: uint16, 0-65535, number of gates (samples) in this ray
-                #   values: an array of ng uint8 values, each in [0, 255], representing the sample values for this ray
-
-                # Here's just to simulate something
-                ele = int(1.5 / 360 * 65536)
-                azs = int(((j % 120 + 300) % 360) / 360 * 65536)
-                aze = int(((j % 120 + 301) % 360) / 360 * 65536)
-                head = struct.pack("<bhhHHHHH", 0, ele, ele, azs, aze, rs, rd, ng)
-                # Using NEXRAD level-2 data encoding
-                # Z in [-32.0    ... 95.5]             Zi = (Z) x 2 + 64
-                # V in [-16.0    ... 15.875]           Vi = (V) x 8 + 128
-                # W in [ -0.05   ... 12.7]             Wi = (W) x 20 + 1
-                # D in [-10.0    ... 15.5]             Di = (D) x 10 + 100
-                # P in [  -PI    ... PI*(N-1)/N]       Pi = (P) x 128 / M_PI + 129
-                # R in [  0.0    ... 1.079]
-                samples = (np.linspace(32, 200, ng) + np.random.randint(-2, 3, size=ng)).astype(np.uint8)
-                payload = RadarHubType.RadialZ.to_bytes(1, "little") + head + bytearray(samples)
-                self.ws.send(payload)
-            elif j % nj == 0:
-                # always clear screen for sweep-by-sweep mode
-                # head = struct.pack("<bhhHHHHH", 0, 0, 0, 0, 0, 0, 0, 0)
-                # payload = RadarHubType.ClearScreen.to_bytes(1, "little") + head
-                # self.ws.send(payload)
+            if sweepMode and j % nj == 0:
+                # For payload SweepZ, the screen is always cleared
 
                 # Sweep
                 #
@@ -268,6 +231,42 @@ class Reporter:
                 print(
                     f"Sweep {j//nj:03d} : EL {n2deg(ele[0]):4.1f}° / AZ {n2deg(azs[0]):.2f}° ... {n2deg(azs[-1]):.2f}°   ({nr} rays)  {len(payload):,d} B",
                 )
+            elif not sweepMode:
+                # Clear screen every 120 rays
+                if j % 120 == 0:
+                    # print("action.cls")
+                    head = struct.pack("<bhhHHHHH", 0, 0, 0, 0, 0, 0, 0, 0)
+                    payload = RadarHubType.ClearScreen.to_bytes(1, "little") + head
+                    self.ws.send(payload)
+
+                # Ray
+                #
+                # Header - a struct with
+                #   j: uint8, some kind of counter
+                #   els: int16, -32768-32767, start elevation (-180.0 to 180.0 deg)
+                #   ele: int16, -32768-32767, end elevation (-180.0 to 180.0 deg)
+                #   azs: uint16, 0-65535, start azimuth (0 to 360.0 deg)
+                #   aze: uint16, 0-65535, end azimuth (0 to 360.0 deg)
+                #   rs: uint16, range start in 0.1 km, e.g. 10 for 1 km
+                #   rd: uint16, range delta in 0.1 m, e.g., 600 for 60 m
+                #   ng: uint16, 0-65535, number of gates (samples) in this ray
+                #   values: an array of ng uint8 values, each in [0, 255], representing the sample values for this ray
+
+                # Here's just to simulate something
+                ele = int(1.5 / 360 * 65536)
+                azs = int(((j % 120 + 300) % 360) / 360 * 65536)
+                aze = int(((j % 120 + 301) % 360) / 360 * 65536)
+                head = struct.pack("<bhhHHHHH", 0, ele, ele, azs, aze, rs, rd, ng)
+                # Using NEXRAD level-2 data encoding
+                # Z in [-32.0    ... 95.5]             Zi = (Z) x 2 + 64
+                # V in [-16.0    ... 15.875]           Vi = (V) x 8 + 128
+                # W in [ -0.05   ... 12.7]             Wi = (W) x 20 + 1
+                # D in [-10.0    ... 15.5]             Di = (D) x 10 + 100
+                # P in [  -PI    ... PI*(N-1)/N]       Pi = (P) x 128 / M_PI + 129
+                # R in [  0.0    ... 1.079]
+                samples = (np.linspace(32, 200, ng) + np.random.randint(-2, 3, size=ng)).astype(np.uint8)
+                payload = RadarHubType.RadialZ.to_bytes(1, "little") + head + bytearray(samples)
+                self.ws.send(payload)
 
             # print(
             #     f"\r{j:03d} : EL {n2deg(ele):.2f}° / AZ {n2deg(aze):.2f}°   {samples[0]} {samples[1]} {samples[2]} ... {samples[-2]} {samples[-1]} ({len(samples)})",
@@ -707,6 +706,7 @@ def main():
         choices=[1, 2],
         help="text specifies the control layout version to send to the client.\n" "Default is 2.",
     )
+    parser.add_argument("--sweep", action="store_true", help="sweep mode")
     parser.add_argument("-v", dest="verbose", default=0, action="count", help="increases verbosity")
     parser.add_argument("host", nargs="?", default="localhost:8000", help="host with or without port number")
     args = parser.parse_args()
@@ -726,7 +726,7 @@ def main():
         print(f"{colored_variables(args.ssl, args.host)}")
 
     global R
-    R = Reporter(args.name, args.host, args.ssl, verbose=args.verbose, control=args.control)
+    R = Reporter(args.name, args.host, args.ssl, verbose=args.verbose, control=args.control, sweepMode=args.sweep)
     R.start()
 
 
