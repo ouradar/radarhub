@@ -1,9 +1,8 @@
 # RadarHub
 
-[![x][version-shield]][release-link]
-[![x][pipeline-shield]][pipeline-link]
-[![x][license-shield]][license-link]
-[![x][python-shield]][python-link]
+[![x][version-icon]][version-link]
+[![x][license-icon]][license-link]
+[![x][python-icon]][python-link]
 
 This is mainly a [Django] web app for ARRC radar archive. There is also a [Django]-[Channels] interface for live radar operations.
 
@@ -319,6 +318,12 @@ The Dev Container environemnt uses the same container as the RadarHub service wh
 
 For the old instructions on setting up a machine to develop RadarHub without Docker Compose or Dev Containers, see [READMEDEV.md].
 
+[channels]: https://channels.readthedocs.io
+[django]: https://www.djangoproject.com
+[python]: https://www.python.org
+[react]: https://reactjs.org
+[visual studio code]: https://code.visualstudio.com
+
 [docker compose]: https://docs.docker.com/compose/
 [docker engine]: https://docs.docker.com/engine/install/
 [linux post-install]: https://docs.docker.com/engine/install/linux-postinstall/
@@ -332,11 +337,9 @@ For the old instructions on setting up a machine to develop RadarHub without Doc
 [readmedev.md]: ./READMEDEV.md
 
 <!-- Link Definitions -->
-[version-shield]: https://git.arrc.ou.edu/radar/radarhub/-/badges/release.svg
-[release-link]: https://git.arrc.ou.edu/radar/radarhub/-/releases
-[pipeline-shield]: https://git.arrc.ou.edu/radar/radarhub/badges/master/pipeline.svg
-[pipeline-link]: https://git.arrc.ou.edu/radar/radarhub/-/commits/master
-[python-shield]: https://img.shields.io/badge/python-3.10+-ffd43b?logo=python&logoColor=fff
+[version-icon]: https://img.shields.io/github/v/release/ouradar/radarhub
+[version-link]: https://github.com/ouradar/radarhub/releases
+[python-icon]: https://img.shields.io/badge/python-3.10+-ffd43b?logo=python&logoColor=fff
 [python-link]: https://www.python.org
-[license-shield]: https://img.shields.io/badge/license-CC_BY--SA_4.0-lightgrey
+[license-icon]: https://img.shields.io/badge/license-CC_BY--SA_4.0-lightgrey
 [license-link]: https://github.com/boonleng/blib-py/blob/master/LICENSE
