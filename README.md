@@ -338,7 +338,7 @@ For the old instructions on setting up a machine to develop RadarHub without Doc
 
 <!-- Link Definitions -->
 [version-icon]: https://img.shields.io/github/v/release/ouradar/radarhub/
-[release-link]: https://github.com/ouradar/radarkit/releases
+[version-link]: https://github.com/ouradar/radarkit/releases
 [python-icon]: https://img.shields.io/badge/python-3.10+-ffd43b?logo=python&logoColor=fff
 [python-link]: https://www.python.org
 [license-icon]: https://img.shields.io/badge/license-CC_BY--SA_4.0-lightgrey
